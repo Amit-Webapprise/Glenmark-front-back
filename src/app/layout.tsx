@@ -1,8 +1,10 @@
 import type { Metadata } from 'next'
 import 'bootstrap/dist/css/bootstrap.min.css'
 import 'bootstrap-icons/font/bootstrap-icons.css'
+import 'select2/dist/css/select2.min.css'
 import './globals.css'
 import BootstrapClient from '@/components/BootstrapClient'
+import ToastProvider from '@/components/ToastProvider'
 import { AuthProvider } from '@/components/AuthContext'
 
 export const metadata: Metadata = {
@@ -20,6 +22,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body suppressHydrationWarning>
         <BootstrapClient />
+        <ToastProvider />
         <AuthProvider>{children}</AuthProvider>
       </body>
     </html>

@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
+import toast from 'react-hot-toast'
 import { StatusBadge } from '@/components/DataTablePage'
 
 interface JobRow {
@@ -20,7 +21,6 @@ export default function SchedulerJobsPage() {
   const [jobs, setJobs] = useState<JobRow[]>([])
   const [loading, setLoading] = useState(true)
   const [runningJob, setRunningJob] = useState<string | null>(null)
-  const [notice, setNotice] = useState('')
   const [filterCat, setFilterCat] = useState('All')
 
   const loadJobs = useCallback(async () => {
@@ -40,7 +40,6 @@ export default function SchedulerJobsPage() {
 
   const triggerJob = async (name: string) => {
     setRunningJob(name)
-    setNotice('')
     try {
       const res = await fetch('/api/jobs', {
         method: 'POST',
@@ -50,10 +49,12 @@ export default function SchedulerJobsPage() {
       const data = await res.json()
       if (data.status === 1) {
         setJobs(data.jobs || [])
-        setNotice(`${name}: ${data.result?.summary || 'Completed'}`)
+        toast.success(`${name}: ${data.result?.summary || 'Completed'}`)
       } else {
-        setNotice(data.message || `Failed to run ${name}`)
+        toast.error(data.message || `Failed to run ${name}`)
       }
+    } catch {
+      toast.error(`Failed to run ${name}`)
     } finally {
       setRunningJob(null)
     }
@@ -61,7 +62,6 @@ export default function SchedulerJobsPage() {
 
   const runEveryMinuteBatch = async () => {
     setRunningJob('__ALL__')
-    setNotice('')
     try {
       const res = await fetch('/api/cron/run', {
         method: 'POST',
@@ -70,11 +70,13 @@ export default function SchedulerJobsPage() {
       })
       const data = await res.json()
       if (data.status === 1) {
-        setNotice(`Executed ${data.ran} scheduled 1-minute jobs.`)
+        toast.success(`Executed ${data.ran} scheduled 1-minute jobs.`)
         await loadJobs()
       } else {
-        setNotice(data.message || 'Batch run failed')
+        toast.error(data.message || 'Batch run failed')
       }
+    } catch {
+      toast.error('Batch run failed')
     } finally {
       setRunningJob(null)
     }
@@ -115,8 +117,6 @@ export default function SchedulerJobsPage() {
           </button>
         </div>
       </div>
-
-      {notice && <div className="alert alert-info py-2 small">{notice}</div>}
 
       <div className="d-flex flex-wrap gap-2 mb-3">
         {categories.map((c) => (

@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
+import toast from 'react-hot-toast'
 import { useParams } from 'next/navigation'
 import { StatusBadge } from '@/components/DataTablePage'
+import Select2Field from '@/components/Select2Field'
 
 interface WebinarDetailResponse {
   webinar: Record<string, unknown>
@@ -41,12 +43,20 @@ export default function WebinarDetailPage() {
   const updateStatus = async (nextStatus: string) => {
     setStatusUpdating(true)
     try {
-      await fetch(`/api/webinars/${id}`, {
+      const res = await fetch(`/api/webinars/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ webinar_step_status: nextStatus }),
       })
-      await load()
+      const json = await res.json().catch(() => ({}))
+      if (res.ok && json.status === 1) {
+        toast.success(`Status updated to ${nextStatus}`)
+        await load()
+      } else {
+        toast.error(json.message || 'Failed to update status')
+      }
+    } catch {
+      toast.error('Failed to update status')
     } finally {
       setStatusUpdating(false)
     }
@@ -89,21 +99,26 @@ export default function WebinarDetailPage() {
         </div>
         <div className="d-flex gap-2 align-items-center">
           <StatusBadge value={String(w.webinar_step_status || 'Draft')} />
-          <select
-            className="form-select form-select-sm"
-            style={{ width: 'auto' }}
-            disabled={statusUpdating}
-            value={String(w.webinar_step_status || 'Draft')}
-            onChange={(e) => updateStatus(e.target.value)}
-          >
-            {['Draft', 'ApprovalPending', 'UnderProcess', 'UnderDesign', 'Scheduled', 'Live', 'Completed', 'Cancelled'].map(
-              (s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              )
-            )}
-          </select>
+          <div style={{ minWidth: 165 }}>
+            <Select2Field
+              compact
+              disabled={statusUpdating}
+              value={String(w.webinar_step_status || 'Draft')}
+              onChange={(val) => {
+                if (val) updateStatus(val)
+              }}
+              options={[
+                'Draft',
+                'ApprovalPending',
+                'UnderProcess',
+                'UnderDesign',
+                'Scheduled',
+                'Live',
+                'Completed',
+                'Cancelled',
+              ].map((s) => ({ value: s, label: s }))}
+            />
+          </div>
         </div>
       </div>
 

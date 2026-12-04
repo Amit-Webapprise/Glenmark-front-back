@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
+import toast from 'react-hot-toast'
 import { useAuth, type DivisionOption } from '@/components/AuthContext'
 
 function DivisionMultiSelect({
@@ -70,7 +71,10 @@ function DivisionMultiSelect({
     setDraftIds((prev) => {
       if (prev.includes(id)) {
         const next = prev.filter((x) => x !== id)
-        if (!isAdmin && next.length === 0) return prev
+        if (!isAdmin && next.length === 0) {
+          toast.error('Please select at least one division!')
+          return prev
+        }
         return next
       }
       return [...prev, id]
@@ -80,6 +84,7 @@ function DivisionMultiSelect({
   const handleApply = async () => {
     setOpen(false)
     await onApply(draftIds)
+    toast.success('Division updated successfully!')
   }
 
   let buttonLabel = 'Select Division'

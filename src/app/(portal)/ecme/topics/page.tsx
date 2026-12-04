@@ -1,7 +1,10 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import toast from 'react-hot-toast'
 import DataTablePage, { StatusBadge } from '@/components/DataTablePage'
+import Select2Field from '@/components/Select2Field'
+import { loadJQueryValidate, type JQueryValidatePlugin, type JQueryValidatorInstance } from '@/lib/jquery-validate'
 
 export default function WebinarTopicsPage() {
   const [showAdd, setShowAdd] = useState(false)
@@ -9,6 +12,42 @@ export default function WebinarTopicsPage() {
   const [brandId, setBrandId] = useState('')
   const [brands, setBrands] = useState<Array<{ id: number; brand_name: string }>>([])
   const [reload, setReload] = useState(0)
+  const formRef = useRef<HTMLFormElement>(null)
+  const validatorRef = useRef<JQueryValidatorInstance | null>(null)
+
+  useEffect(() => {
+    if (!showAdd) {
+      try {
+        validatorRef.current?.destroy()
+      } catch {
+        // ignore
+      }
+      validatorRef.current = null
+      return
+    }
+    let cancelled = false
+    loadJQueryValidate().then(($) => {
+      if (cancelled || !formRef.current) return
+      const $form = $(formRef.current) as JQuery<HTMLFormElement> & { validate: JQueryValidatePlugin }
+      validatorRef.current = $form.validate({
+        ignore: [],
+        rules: {
+          topicName: { required: true, noSpaces: true, noHtmlTags: true },
+          brandId: { required: true },
+        },
+        errorPlacement: (error: JQuery<HTMLElement>, element: JQuery<HTMLElement>) => {
+          if (element.closest('.multiselect-error').length) {
+            error.insertAfter(element.closest('.multiselect-error'))
+            return
+          }
+          error.insertAfter(element)
+        },
+      })
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [showAdd])
 
   useEffect(() => {
     fetch('/api/ecme/meta')
@@ -23,15 +62,23 @@ export default function WebinarTopicsPage() {
 
   const saveTopic = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (validatorRef.current && !validatorRef.current.form()) {
+      toast.error('Please fill all required topic fields.')
+      return
+    }
     const res = await fetch('/api/ecme/topics', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ webinar_topic_name: topicName, brand_id: brandId }),
     })
-    if (res.ok) {
+    const d = await res.json().catch(() => ({}))
+    if (res.ok && d.status !== 0) {
       setTopicName('')
       setShowAdd(false)
       setReload((n) => n + 1)
+      toast.success(d.message || 'Topic added successfully!')
+    } else {
+      toast.error(d.message || 'Failed to add topic')
     }
   }
 
@@ -41,29 +88,31 @@ export default function WebinarTopicsPage() {
         <div className="card mb-3 border-primary">
           <div className="card-body">
             <h6 className="fw-semibold mb-3">Add Webinar Topic</h6>
-            <form onSubmit={saveTopic} className="row g-2 align-items-end">
+            <form ref={formRef} id="addTopicForm" noValidate onSubmit={saveTopic} className="row g-2 align-items-end">
               <div className="col-md-5">
                 <label className="form-label small">Topic Name</label>
                 <input
+                  name="topicName"
                   className="form-control form-control-sm"
                   value={topicName}
                   onChange={(e) => setTopicName(e.target.value)}
-                  required
                 />
               </div>
               <div className="col-md-4">
                 <label className="form-label small">Brand</label>
-                <select
-                  className="form-select form-select-sm"
-                  value={brandId}
-                  onChange={(e) => setBrandId(e.target.value)}
-                >
-                  {brands.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.brand_name}
-                    </option>
-                  ))}
-                </select>
+                <div className="multiselect-error">
+                  <Select2Field
+                    name="brandId"
+                    placeholder="Select Brand"
+                    compact
+                    value={brandId}
+                    onChange={setBrandId}
+                    options={brands.map((b) => ({
+                      value: String(b.id),
+                      label: b.brand_name,
+                    }))}
+                  />
+                </div>
               </div>
               <div className="col-md-3 d-flex gap-2">
                 <button type="submit" className="btn btn-primary btn-sm">

@@ -21,10 +21,14 @@ function toDisplayTime12(hhmm: string): string {
 }
 
 export function WebinarDateInput({
+  id,
+  name,
   value,
   onChange,
   restrictedDates = [],
 }: {
+  id?: string
+  name?: string
   value: string
   onChange: (ymd: string) => void
   restrictedDates?: string[]
@@ -90,6 +94,8 @@ export function WebinarDateInput({
     <div ref={ref} className="date_rs_view">
       <input
         type="text"
+        id={id}
+        name={name}
         readOnly
         className="form-control bg-white"
         style={{ cursor: 'pointer', paddingRight: 36 }}
@@ -187,9 +193,13 @@ const TIME_SLOTS: Array<{ value24: string; label12: string }> = (() => {
 })()
 
 export function WebinarTimeInput({
+  id,
+  name,
   value,
   onChange,
 }: {
+  id?: string
+  name?: string
   value: string
   onChange: (hhmm: string) => void
 }) {
@@ -209,6 +219,8 @@ export function WebinarTimeInput({
     <div ref={ref} className="rs_timer">
       <input
         type="text"
+        id={id}
+        name={name}
         readOnly
         className="form-control bg-white"
         style={{ cursor: 'pointer', paddingRight: 36 }}

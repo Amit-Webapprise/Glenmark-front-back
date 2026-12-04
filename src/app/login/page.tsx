@@ -3,6 +3,7 @@
 import { Suspense, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
+import toast from 'react-hot-toast'
 import { useAuth } from '@/components/AuthContext'
 
 function LoginForm() {
@@ -24,6 +25,7 @@ function LoginForm() {
     if (!password.trim()) errs.password = true
     if (Object.keys(errs).length > 0) {
       setErrors(errs)
+      toast.error('Please enter username and password.')
       return
     }
 
@@ -36,14 +38,19 @@ function LoginForm() {
       })
       const data = await res.json()
       if (!res.ok || data.status !== 1) {
-        setApiError(data.message || 'Invalid credentials')
+        const msg = data.message || 'Invalid credentials'
+        setApiError(msg)
+        toast.error(msg)
         return
       }
       await refresh()
+      toast.success('Login successful!')
       const nextUrl = searchParams.get('next') || '/'
       router.replace(nextUrl)
     } catch {
-      setApiError('Unable to reach authentication server.')
+      const msg = 'Unable to reach authentication server.'
+      setApiError(msg)
+      toast.error(msg)
     } finally {
       setSubmitting(false)
     }

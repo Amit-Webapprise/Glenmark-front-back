@@ -1,7 +1,10 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import toast from 'react-hot-toast'
 import { StatusBadge } from '@/components/DataTablePage'
+import Select2Field from '@/components/Select2Field'
+import { loadJQueryValidate, type JQueryValidatePlugin, type JQueryValidatorInstance } from '@/lib/jquery-validate'
 
 export default function QmsChatPage() {
   const [types, setTypes] = useState<Array<{ id: number; type_name: string }>>([])
@@ -11,7 +14,39 @@ export default function QmsChatPage() {
   const [categoryId, setCategoryId] = useState('')
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
-  const [notice, setNotice] = useState('')
+  const formRef = useRef<HTMLFormElement>(null)
+  const validatorRef = useRef<JQueryValidatorInstance | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    loadJQueryValidate().then(($) => {
+      if (cancelled || !formRef.current) return
+      const $form = $(formRef.current) as JQuery<HTMLFormElement> & { validate: JQueryValidatePlugin }
+      validatorRef.current = $form.validate({
+        ignore: [],
+        rules: {
+          qms_category_id: { required: true },
+          qms_other_title: { required: true, noSpaces: true, noHtmlTags: true },
+          qms_other_description: { noHtmlTags: true },
+        },
+        errorPlacement: (error: JQuery<HTMLElement>, element: JQuery<HTMLElement>) => {
+          if (element.closest('.multiselect-error').length) {
+            error.insertAfter(element.closest('.multiselect-error'))
+            return
+          }
+          error.insertAfter(element)
+        },
+      })
+    })
+    return () => {
+      cancelled = true
+      try {
+        validatorRef.current?.destroy()
+      } catch {
+        // ignore
+      }
+    }
+  }, [])
 
   const load = () => {
     fetch('/api/qms/chat')
@@ -29,7 +64,14 @@ export default function QmsChatPage() {
 
   const submitQuery = async (e: React.FormEvent) => {
     e.preventDefault()
-    setNotice('')
+    if (validatorRef.current && !validatorRef.current.form()) {
+      toast.error('Please complete required query fields.')
+      return
+    }
+    if (!categoryId) {
+      toast.error('Please select a category.')
+      return
+    }
     const res = await fetch('/api/qms/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -44,8 +86,10 @@ export default function QmsChatPage() {
     if (res.ok && d.status === 1) {
       setTitle('')
       setDescription('')
-      setNotice(`Ticket ${d.item.query_ticket_id} submitted successfully.`)
+      toast.success(`Ticket ${d.item.query_ticket_id} submitted successfully.`)
       load()
+    } else {
+      toast.error(d.message || 'Failed to submit query')
     }
   }
 
@@ -69,33 +113,40 @@ export default function QmsChatPage() {
         <div className="col-md-5">
           <div className="stat-card">
             <h6 className="fw-semibold mb-3">Raise a Support Query</h6>
-            {notice && <div className="alert alert-success py-2 small">{notice}</div>}
-            <form onSubmit={submitQuery}>
+            <form ref={formRef} id="qmsQueryForm" noValidate onSubmit={submitQuery}>
               <div className="mb-2">
                 <label className="form-label small">QMS Type</label>
-                <select className="form-select form-select-sm" value={typeId} onChange={(e) => setTypeId(e.target.value)}>
-                  <option value="">All Types</option>
-                  {types.map((t) => (
-                    <option key={t.id} value={t.id}>{t.type_name}</option>
-                  ))}
-                </select>
+                <Select2Field
+                  compact
+                  placeholder="All Types"
+                  value={typeId}
+                  onChange={(val) => {
+                    setTypeId(val)
+                    setCategoryId('')
+                  }}
+                  options={types.map((t) => ({ value: String(t.id), label: t.type_name }))}
+                />
               </div>
               <div className="mb-2">
                 <label className="form-label small">Category *</label>
-                <select className="form-select form-select-sm" value={categoryId} onChange={(e) => setCategoryId(e.target.value)} required>
-                  <option value="">Select Category</option>
-                  {filteredCats.map((c) => (
-                    <option key={c.id} value={c.id}>{c.category_name}</option>
-                  ))}
-                </select>
+                <div className="multiselect-error">
+                  <Select2Field
+                    name="qms_category_id"
+                    compact
+                    placeholder="Select Category"
+                    value={categoryId}
+                    onChange={setCategoryId}
+                    options={filteredCats.map((c) => ({ value: String(c.id), label: c.category_name }))}
+                  />
+                </div>
               </div>
               <div className="mb-2">
                 <label className="form-label small">Title *</label>
-                <input className="form-control form-control-sm" value={title} onChange={(e) => setTitle(e.target.value)} required />
+                <input name="qms_other_title" className="form-control form-control-sm" value={title} onChange={(e) => setTitle(e.target.value)} />
               </div>
               <div className="mb-3">
                 <label className="form-label small">Description</label>
-                <textarea className="form-control form-control-sm" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />
+                <textarea name="qms_other_description" className="form-control form-control-sm" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />
               </div>
               <button type="submit" className="btn btn-primary btn-sm">Submit Query</button>
             </form>

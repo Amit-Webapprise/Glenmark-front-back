@@ -78,7 +78,7 @@ export default function MultiSelectField({
         type="button"
         disabled={disabled}
         className="form-select text-start bg-white d-flex align-items-center"
-        style={{ height: 35, borderColor: '#a1a1a1', fontSize: 13 }}
+        style={{ height: 35, borderColor: '#c2c2c2', borderRadius: 4, fontSize: 13 }}
         onClick={() => setOpen((o) => !o)}
       >
         <span className={`text-truncate ${selected.length === 0 ? 'text-muted' : 'text-dark'}`}>

@@ -1,19 +1,45 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import toast from 'react-hot-toast'
 import { useAuth } from '@/components/AuthContext'
+import { loadJQueryValidate, type JQueryValidatePlugin, type JQueryValidatorInstance } from '@/lib/jquery-validate'
 
 export default function ProfilePage() {
   const { user, divisions } = useAuth()
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
-  const [msg, setMsg] = useState('')
-  const [err, setErr] = useState('')
+  const formRef = useRef<HTMLFormElement>(null)
+  const validatorRef = useRef<JQueryValidatorInstance | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    loadJQueryValidate().then(($) => {
+      if (cancelled || !formRef.current) return
+      const $form = $(formRef.current) as JQuery<HTMLFormElement> & { validate: JQueryValidatePlugin }
+      validatorRef.current = $form.validate({
+        rules: {
+          currentPassword: { required: true, notOnlySpaces: true },
+          newPassword: { required: true, notOnlySpaces: true, minlength: 6 },
+        },
+      })
+    })
+    return () => {
+      cancelled = true
+      try {
+        validatorRef.current?.destroy()
+      } catch {
+        // ignore
+      }
+    }
+  }, [])
 
   const updatePassword = async (e: React.FormEvent) => {
     e.preventDefault()
-    setMsg('')
-    setErr('')
+    if (validatorRef.current && !validatorRef.current.form()) {
+      toast.error('Please enter valid passwords.')
+      return
+    }
     const res = await fetch('/api/auth/change-password', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -21,10 +47,10 @@ export default function ProfilePage() {
     })
     const data = await res.json()
     if (!res.ok || data.status !== 1) {
-      setErr(data.message || 'Failed to update password')
+      toast.error(data.message || 'Failed to update password')
       return
     }
-    setMsg(data.message)
+    toast.success(data.message || 'Password updated successfully!')
     setCurrentPassword('')
     setNewPassword('')
   }
@@ -65,28 +91,25 @@ export default function ProfilePage() {
         <div className="col-md-6">
           <div className="stat-card h-100">
             <h6 className="fw-semibold mb-3">Change Password</h6>
-            {msg && <div className="alert alert-success py-2 small">{msg}</div>}
-            {err && <div className="alert alert-danger py-2 small">{err}</div>}
-            <form onSubmit={updatePassword}>
+            <form ref={formRef} id="changePasswordForm" noValidate onSubmit={updatePassword}>
               <div className="mb-3">
                 <label className="form-label small">Current Password</label>
                 <input
                   type="password"
+                  name="currentPassword"
                   className="form-control form-control-sm"
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
-                  required
                 />
               </div>
               <div className="mb-3">
                 <label className="form-label small">New Password</label>
                 <input
                   type="password"
+                  name="newPassword"
                   className="form-control form-control-sm"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  required
-                  minLength={6}
                 />
               </div>
               <button type="submit" className="btn btn-primary btn-sm">

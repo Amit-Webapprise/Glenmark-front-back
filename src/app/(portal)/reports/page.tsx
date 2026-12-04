@@ -1,8 +1,10 @@
 'use client'
 
 import { useState } from 'react'
+import toast from 'react-hot-toast'
 import DataTablePage, { StatusBadge } from '@/components/DataTablePage'
 import { useAuth } from '@/components/AuthContext'
+import Select2Field from '@/components/Select2Field'
 
 const QUICK_EXPORTS = [
   { key: 'webinars', label: 'Webinars Report (.xlsx)', icon: 'bi-camera-video' },
@@ -21,13 +23,11 @@ export default function ReportsPage() {
   const [dtFrom, setDtFrom] = useState('')
   const [dtTo, setDtTo] = useState('')
   const [busy, setBusy] = useState(false)
-  const [notice, setNotice] = useState('')
   const [reload, setReload] = useState(0)
 
   const queueExport = async (e: React.FormEvent) => {
     e.preventDefault()
     setBusy(true)
-    setNotice('')
     try {
       const res = await fetch('/api/reports', {
         method: 'POST',
@@ -41,8 +41,14 @@ export default function ReportsPage() {
         }),
       })
       const data = await res.json()
-      setNotice(data.message || 'Export queued.')
+      if (res.ok && data.status !== 0) {
+        toast.success(data.message || 'Export queued.')
+      } else {
+        toast.error(data.message || 'Failed to queue export.')
+      }
       setReload((n) => n + 1)
+    } catch {
+      toast.error('Failed to queue export.')
     } finally {
       setBusy(false)
     }
@@ -57,8 +63,14 @@ export default function ReportsPage() {
         body: JSON.stringify({ action: 'process-pending' }),
       })
       const data = await res.json()
-      setNotice(data.message || 'Pending exports processed.')
+      if (res.ok && data.status !== 0) {
+        toast.success(data.message || 'Pending exports processed.')
+      } else {
+        toast.error(data.message || 'Failed to process pending exports.')
+      }
       setReload((n) => n + 1)
+    } catch {
+      toast.error('Failed to process pending exports.')
     } finally {
       setBusy(false)
     }
@@ -70,7 +82,7 @@ export default function ReportsPage() {
     if (res.ok && data.status === 1 && data.url) {
       window.open(data.url, '_blank', 'noopener,noreferrer')
     } else {
-      alert(data.message || 'File not available')
+      toast.error(data.message || 'File not available')
     }
   }
 
@@ -107,38 +119,38 @@ export default function ReportsPage() {
             <i className="bi bi-play-circle me-1"></i>Process Pending Queue
           </button>
         </div>
-        {notice && <div className="alert alert-info py-2 small">{notice}</div>}
         <form onSubmit={queueExport} className="row g-2 align-items-end">
           <div className="col-md-4">
             <label className="form-label small fw-medium">Report Type</label>
-            <select
-              className="form-select form-select-sm"
+            <Select2Field
+              compact
               value={selectedType}
-              onChange={(e) => setSelectedType(e.target.value)}
-            >
-              <option value="participants-master">Participants Report</option>
-              <option value="attendee-master">Unique Attendees Report</option>
-              <option value="webinars">Webinars Master Report</option>
-              <option value="webinar-speakers">Webinar Speakers Report</option>
-              <option value="survey-management-list">Survey Management Report</option>
-              <option value="poll-management-list">Poll Management Report</option>
-              <option value="marketing-activity">Marketing Activity Report</option>
-              <option value="marketing-activity-library-list">OMA Library Master</option>
-              <option value="activity-tracker-export">FSO Tracker Report</option>
-              <option value="marketing-activity-analytics-pdf">Marketing Analytics PDF</option>
-              <option value="fb-live-all-video">Meta Live All Videos</option>
-              <option value="fb-live-division-master">Meta Live Division Report</option>
-              <option value="fb-live-support-master">Meta Live Support Report</option>
-              <option value="report-closed-video">Closed Video Report</option>
-              <option value="rejection-reversal-video">Rejection Reversal Report</option>
-              <option value="manage-doctor-export">Doctors Master Report</option>
-              <option value="registered-fso">Registered FSO Report</option>
-              <option value="wp-campaigns">WhatsApp Campaigns</option>
-              <option value="clicks-and-replied">WhatsApp Clicks &amp; Replies</option>
-              <option value="email-campaigns">Email Campaigns</option>
-              <option value="manage-query">QMS Queries</option>
-              <option value="division-repository">Content Repository</option>
-            </select>
+              onChange={setSelectedType}
+              options={[
+                { value: 'participants-master', label: 'Participants Report' },
+                { value: 'attendee-master', label: 'Unique Attendees Report' },
+                { value: 'webinars', label: 'Webinars Master Report' },
+                { value: 'webinar-speakers', label: 'Webinar Speakers Report' },
+                { value: 'survey-management-list', label: 'Survey Management Report' },
+                { value: 'poll-management-list', label: 'Poll Management Report' },
+                { value: 'marketing-activity', label: 'Marketing Activity Report' },
+                { value: 'marketing-activity-library-list', label: 'OMA Library Master' },
+                { value: 'activity-tracker-export', label: 'FSO Tracker Report' },
+                { value: 'marketing-activity-analytics-pdf', label: 'Marketing Analytics PDF' },
+                { value: 'fb-live-all-video', label: 'Meta Live All Videos' },
+                { value: 'fb-live-division-master', label: 'Meta Live Division Report' },
+                { value: 'fb-live-support-master', label: 'Meta Live Support Report' },
+                { value: 'report-closed-video', label: 'Closed Video Report' },
+                { value: 'rejection-reversal-video', label: 'Rejection Reversal Report' },
+                { value: 'manage-doctor-export', label: 'Doctors Master Report' },
+                { value: 'registered-fso', label: 'Registered FSO Report' },
+                { value: 'wp-campaigns', label: 'WhatsApp Campaigns' },
+                { value: 'clicks-and-replied', label: 'WhatsApp Clicks & Replies' },
+                { value: 'email-campaigns', label: 'Email Campaigns' },
+                { value: 'manage-query', label: 'QMS Queries' },
+                { value: 'division-repository', label: 'Content Repository' },
+              ]}
+            />
           </div>
           <div className="col-md-3">
             <label className="form-label small fw-medium">From Date</label>

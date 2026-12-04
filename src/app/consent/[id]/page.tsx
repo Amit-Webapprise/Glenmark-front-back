@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import toast from 'react-hot-toast'
 import { useParams } from 'next/navigation'
 
 export default function PublicConsentPage() {
@@ -40,9 +41,12 @@ export default function PublicConsentPage() {
     })
     const data = await res.json()
     if (!res.ok || data.status !== 1) {
-      setError(data.message || 'Unable to submit consent')
+      const msg = data.message || 'Unable to submit consent'
+      setError(msg)
+      toast.error(msg)
       return
     }
+    toast.success('Consent submitted successfully!')
     setSubmitted(true)
   }
 

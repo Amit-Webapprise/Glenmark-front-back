@@ -1,8 +1,10 @@
 'use client'
 
-import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
+import toast from 'react-hot-toast'
 import { useAuth } from '@/components/AuthContext'
+import Select2Field from '@/components/Select2Field'
 import MultiSelectField from '@/components/webinar/MultiSelectField'
 import { WebinarDateInput, WebinarTimeInput } from '@/components/webinar/DateTimePickers'
 import LiteTemplateCanvas, {
@@ -10,6 +12,11 @@ import LiteTemplateCanvas, {
   type CanvasSpeakerInput,
   type TemplateRecord,
 } from '@/components/webinar/LiteTemplateCanvas'
+import {
+  loadJQueryValidate,
+  type JQueryValidatePlugin,
+  type JQueryValidatorInstance,
+} from '@/lib/jquery-validate'
 
 interface WebinarTypeItem {
   id: number
@@ -163,8 +170,40 @@ function CreateWebinarWizard() {
 
   // Status feedback
   const [saving, setSaving] = useState(false)
-  const [errorMsg, setErrorMsg] = useState('')
-  const [successMsg, setSuccessMsg] = useState('')
+
+  // jQuery Validate refs
+  const jqRef = useRef<JQueryStatic | null>(null)
+  const step1FormRef = useRef<HTMLFormElement>(null)
+  const step2FormRef = useRef<HTMLFormElement>(null)
+  const editSpeakerFormRef = useRef<HTMLFormElement>(null)
+  const complianceFormRef = useRef<HTMLFormElement>(null)
+  const templateFormRef = useRef<HTMLFormElement>(null)
+  const step1ValidatorRef = useRef<JQueryValidatorInstance | null>(null)
+  const step2ValidatorRef = useRef<JQueryValidatorInstance | null>(null)
+  const editSpeakerValidatorRef = useRef<JQueryValidatorInstance | null>(null)
+  const complianceValidatorRef = useRef<JQueryValidatorInstance | null>(null)
+  const templateValidatorRef = useRef<JQueryValidatorInstance | null>(null)
+  const step1SubmittedRef = useRef(false)
+  const step2SubmittedRef = useRef(false)
+
+  const latestStateRef = useRef({
+    selectedTypeId,
+    isLite: false,
+    meetingDate,
+    meetingTime,
+    selectedTopicId,
+    restrictedDates,
+    designPreviewUrl,
+  })
+  latestStateRef.current = {
+    selectedTypeId,
+    isLite: (types.find((t) => Number(t.id) === Number(selectedTypeId))?.type_name?.toLowerCase() === 'lite') || selectedTypeId === 2,
+    meetingDate,
+    meetingTime,
+    selectedTopicId,
+    restrictedDates,
+    designPreviewUrl,
+  }
 
   const activeDivisionIds = useMemo(() => {
     if (user?.divisionIds && user.divisionIds.length > 0) return user.divisionIds
@@ -192,50 +231,72 @@ function CreateWebinarWizard() {
     }
   }, [])
 
-  const loadExistingWebinar = useCallback(async (id: number) => {
-    const res = await fetch(`/api/webinars/${id}`, { cache: 'no-store' })
-    const json = await res.json()
-    if (json.status === 1 && json.webinar) {
-      const w = json.webinar
-      const wd = (w.webinar_data || {}) as Record<string, unknown>
-      setSelectedTypeId(Number(w.webinar_type_id || 1))
-      setShowTypeModal(false)
-      setMeetingTypeId(w.meeting_type_id ? String(w.meeting_type_id) : '')
-      if (w.webinar_date) setMeetingDate(String(w.webinar_date).slice(0, 10))
-      if (w.webinar_time) setMeetingTime(parseUtcTimeToInput(w.webinar_time))
-
-      const bIds = Array.isArray(wd.brand_id) ? wd.brand_id.map(String) : []
-      const zIds = Array.isArray(wd.zone_id) ? wd.zone_id.map(String) : []
-      const tIds = Array.isArray(wd.territory_id) ? wd.territory_id.map(String) : []
-      setSelectedBrandIds(bIds)
-      setSelectedZones(zIds)
-      setSelectedTerritories(tIds)
-
-      if (wd.topic_type === 'add_new') {
-        setSelectedTopicId('add_new')
-        setNewTopicName(String(wd.new_topic_name || ''))
-      } else if (w.topic_id) {
-        setSelectedTopicId(String(w.topic_id))
-      }
-      if (wd.compliance_code) {
-        setComplianceCode(String(wd.compliance_code))
-        setComplianceInput(String(wd.compliance_code))
-      }
-
-      setSpeakers(json.speakers || [])
-
-      if (json.templateData) {
-        const td = json.templateData
-        if (td.template_id) setSelectedTemplateId(Number(td.template_id))
-        if (td.design_requirenment_description) {
-          setDesignRequirements(String(td.design_requirenment_description))
+  const loadExistingWebinar = useCallback(
+    async (id: number) => {
+      const res = await fetch(`/api/webinars/${id}`, { cache: 'no-store' })
+      const json = await res.json()
+      if (json.status === 1 && json.webinar) {
+        const w = json.webinar
+        if (w.division_id) {
+          await loadMeta(Number(w.division_id))
         }
-        if (td.refferance_template_image) {
-          setDesignPreviewUrl(`/storage/webinar_final_design/${td.refferance_template_image}`)
+        const wd = (w.webinar_data || {}) as Record<string, unknown>
+        const normalizeIdList = (raw: unknown): string[] => {
+          if (Array.isArray(raw)) {
+            return raw
+              .flatMap((v) => String(v).split(','))
+              .map((s) => s.trim())
+              .filter(Boolean)
+          }
+          if (typeof raw === 'string') {
+            return raw
+              .split(',')
+              .map((s) => s.trim())
+              .filter(Boolean)
+          }
+          return []
+        }
+
+        setSelectedTypeId(Number(w.webinar_type_id || 1))
+        setShowTypeModal(false)
+        setMeetingTypeId(w.meeting_type_id ? String(w.meeting_type_id) : '')
+        if (w.webinar_date) setMeetingDate(String(w.webinar_date).slice(0, 10))
+        if (w.webinar_time) setMeetingTime(parseUtcTimeToInput(w.webinar_time))
+
+        const bIds = normalizeIdList(wd.brand_id)
+        const zIds = normalizeIdList(wd.zone_id)
+        const tIds = normalizeIdList(wd.territory_id)
+        setSelectedBrandIds(bIds)
+        setSelectedZones(zIds)
+        setSelectedTerritories(tIds)
+
+        if (wd.topic_type === 'add_new') {
+          setSelectedTopicId('add_new')
+          setNewTopicName(String(wd.new_topic_name || ''))
+        } else if (w.topic_id) {
+          setSelectedTopicId(String(w.topic_id))
+        }
+        if (wd.compliance_code) {
+          setComplianceCode(String(wd.compliance_code))
+          setComplianceInput(String(wd.compliance_code))
+        }
+
+        setSpeakers(json.speakers || [])
+
+        if (json.templateData) {
+          const td = json.templateData
+          if (td.template_id) setSelectedTemplateId(Number(td.template_id))
+          if (td.design_requirenment_description) {
+            setDesignRequirements(String(td.design_requirenment_description))
+          }
+          if (td.refferance_template_image) {
+            setDesignPreviewUrl(`/storage/webinar_final_design/${td.refferance_template_image}`)
+          }
         }
       }
-    }
-  }, [])
+    },
+    [loadMeta]
+  )
 
   useEffect(() => {
     if (authLoading || !user) return
@@ -311,6 +372,11 @@ function CreateWebinarWizard() {
     setSpeakerPhoto('')
     setSpeakerPaid('')
     setDoctorMatches([])
+    step2SubmittedRef.current = false
+    step2ValidatorRef.current?.resetForm()
+    if (jqRef.current && step2FormRef.current) {
+      jqRef.current(step2FormRef.current).find('.error').removeClass('error')
+    }
   }
 
   const handlePhotoUpload = async (file: File, target: 'add' | 'edit') => {
@@ -323,18 +389,311 @@ function CreateWebinarWizard() {
       if (d.status === 1 && d.image) {
         if (target === 'add') setSpeakerPhoto(d.image)
         else setEditPhoto(d.image)
+        toast.success('Photo uploaded successfully')
       } else {
-        setErrorMsg(d.message || 'Photo upload failed')
+        toast.error(d.message || 'Photo upload failed')
       }
+    } catch {
+      toast.error('Photo upload failed')
     } finally {
       setUploadingPhoto(false)
     }
   }
 
+  // Initialize jQuery Validation + custom methods for active wizard step
+  useEffect(() => {
+    let cancelled = false
+    loadJQueryValidate().then(($) => {
+      if (cancelled) return
+      jqRef.current = $
+      const jqv = ($ as unknown as { validator: JQueryValidatePlugin['validator'] }).validator
+
+      jqv.addMethod(
+        'restrictedDateCheck',
+        function (_val: string, element: HTMLElement) {
+          const ymd = latestStateRef.current.meetingDate
+          return this.optional(element) || !latestStateRef.current.restrictedDates.includes(ymd)
+        },
+        'Selected meeting date is restricted.'
+      )
+
+      jqv.addMethod(
+        'validWebinarTime',
+        function (_val: string, element: HTMLElement) {
+          const hhmm = latestStateRef.current.meetingTime
+          if (!hhmm) return this.optional(element)
+          const [h, m] = hhmm.split(':').map(Number)
+          if (Number.isNaN(h) || Number.isNaN(m)) return false
+          const mins = h * 60 + m
+          return mins >= 9 * 60 && mins < 21 * 60
+        },
+        'Webinars can be scheduled only between 9:00 AM and 9:00 PM.'
+      )
+
+      jqv.addMethod(
+        'validAdvancePlanning',
+        function () {
+          const { meetingDate: md, meetingTime: mt, isLite: liteMode } = latestStateRef.current
+          if (!md || !mt) return true
+          const dt = new Date(`${md}T${mt}:00`)
+          if (Number.isNaN(dt.getTime())) return false
+          const now = new Date()
+          if (liteMode) {
+            const minLite = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 2, 0, 0, 0)
+            return dt >= minLite
+          }
+          const minPrime = new Date(now.getTime() + 12 * 60 * 60 * 1000)
+          return dt >= minPrime
+        },
+        () =>
+          latestStateRef.current.isLite
+            ? 'Lite webinars must be planned at least 2 days in advance.'
+            : 'Prime webinars must be planned at least 12 hours in advance.'
+      )
+
+      const defaultPlacement = (error: JQuery<HTMLElement>, element: JQuery<HTMLElement>) => {
+        if (element.attr('name') === 'paid' || element.attr('name') === 'honorarium') {
+          const target = element.closest('.mb-3, .col-12').find('.honorarium-error')
+          if (target.length) {
+            target.html('').append(error)
+            return
+          }
+        }
+        if (element.closest('.multiselect-error').length) {
+          error.insertAfter(element.closest('.multiselect-error'))
+          return
+        }
+        if (element.is('select') && element.next('.select2-container').length) {
+          error.insertAfter(element.next('.select2-container'))
+          return
+        }
+        error.insertAfter(element)
+      }
+
+      if (step === 1 && step1FormRef.current) {
+        const $form = $(step1FormRef.current) as JQuery<HTMLFormElement> & {
+          validate: JQueryValidatePlugin
+        }
+        if (step1ValidatorRef.current) {
+          try {
+            step1ValidatorRef.current.destroy()
+          } catch {
+            // ignore
+          }
+        }
+        step1ValidatorRef.current = $form.validate({
+          ignore: [],
+          rules: {
+            selectMeetingType: { required: true },
+            meetingDate: { required: true, restrictedDateCheck: true },
+            meetingTime: { required: true, validWebinarTime: true, validAdvancePlanning: true },
+            'brandName[]': { required: true },
+            selectTopic: { required: true },
+            new_topic_name: {
+              required: () => latestStateRef.current.selectedTopicId === 'add_new',
+              noHtmlTags: true,
+              noSpaces: true,
+            },
+            'selectZone[]': { required: true },
+            'selectTerritories[]': { required: true },
+          },
+          messages: {
+            selectMeetingType: { required: 'Please select Meeting Type.' },
+            meetingDate: { required: 'Please select Meeting Date.' },
+            meetingTime: { required: 'Please select Meeting Time.' },
+            'brandName[]': { required: 'Please select at least one Brand.' },
+            selectTopic: { required: 'Please select Topic.' },
+            new_topic_name: { required: 'Please enter New Topic Name.' },
+            'selectZone[]': { required: 'Please select at least one Zone.' },
+            'selectTerritories[]': { required: 'Please select at least one Territory.' },
+          },
+          errorPlacement: defaultPlacement,
+        })
+      }
+
+      if (step === 2 && step2FormRef.current) {
+        const $form = $(step2FormRef.current) as JQuery<HTMLFormElement> & {
+          validate: JQueryValidatePlugin
+        }
+        if (step2ValidatorRef.current) {
+          try {
+            step2ValidatorRef.current.destroy()
+          } catch {
+            // ignore
+          }
+        }
+        step2ValidatorRef.current = $form.validate({
+          ignore: [],
+          rules: {
+            sbu_code: { required: true, noSpaces: true },
+            speaker_alias: { required: true },
+            speaker_name: { required: true, noSpaces: true, noHtmlTags: true },
+            speaker_contact: {
+              required: true,
+              noSpaces: true,
+              minlength: 10,
+              maxlength: 15,
+              numberWithPlus: true,
+            },
+            speaker_email: { required: true, noSpaces: true, strictEmail: true },
+            uploadPhoto: { required: true },
+            speaker_qualification: { required: true, noSpaces: true },
+            speaker_speciality: { required: true, noSpaces: true },
+            paid: { required: true },
+          },
+          messages: {
+            uploadPhoto: { required: 'Please upload speaker photo.' },
+          },
+          errorPlacement: defaultPlacement,
+        })
+      }
+
+      if (step === 3 && templateFormRef.current) {
+        const $form = $(templateFormRef.current) as JQuery<HTMLFormElement> & {
+          validate: JQueryValidatePlugin
+        }
+        if (templateValidatorRef.current) {
+          try {
+            templateValidatorRef.current.destroy()
+          } catch {
+            // ignore
+          }
+        }
+        templateValidatorRef.current = $form.validate({
+          ignore: [],
+          rules: {
+            template_id: {
+              required: () => latestStateRef.current.isLite,
+            },
+            design_requirements: {
+              required: () => !latestStateRef.current.isLite,
+              noSpaces: true,
+              maxlength: 550,
+            },
+            design_reference_file: {
+              required: () => !latestStateRef.current.isLite && !latestStateRef.current.designPreviewUrl,
+              extension: 'jpg|jpeg|png|gif',
+              maxsize: 5242880,
+            },
+          },
+          errorPlacement: defaultPlacement,
+        })
+      }
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [step])
+
+  // Re-validate controlled Step 1 fields once user attempts submission
+  useEffect(() => {
+    if (step !== 1 || !step1SubmittedRef.current || !step1ValidatorRef.current || !step1FormRef.current) return
+    step1ValidatorRef.current.form()
+  }, [
+    step,
+    meetingTypeId,
+    meetingDate,
+    meetingTime,
+    selectedBrandIds,
+    selectedTopicId,
+    newTopicName,
+    selectedZones,
+    selectedTerritories,
+    selectedTypeId,
+  ])
+
+  // Re-validate controlled Step 2 fields once user attempts adding speaker
+  useEffect(() => {
+    if (step !== 2 || !step2SubmittedRef.current || !step2ValidatorRef.current || !step2FormRef.current) return
+    step2ValidatorRef.current.form()
+  }, [step, sbuSearch, speakerAlias, speakerName, speakerContact, speakerEmail, speakerPhoto, speakerQual, speakerSpec, speakerPaid])
+
+  // Edit Speaker modal validator
+  useEffect(() => {
+    if (!editingSpeaker) {
+      if (editSpeakerValidatorRef.current) {
+        try {
+          editSpeakerValidatorRef.current.destroy()
+        } catch {
+          // ignore
+        }
+        editSpeakerValidatorRef.current = null
+      }
+      return
+    }
+    let cancelled = false
+    loadJQueryValidate().then(($) => {
+      if (cancelled || !editSpeakerFormRef.current) return
+      const $form = $(editSpeakerFormRef.current) as JQuery<HTMLFormElement> & {
+        validate: JQueryValidatePlugin
+      }
+      editSpeakerValidatorRef.current = $form.validate({
+        ignore: [],
+        rules: {
+          whatsappNo: {
+            required: true,
+            noSpaces: true,
+            minlength: 10,
+            maxlength: 13,
+            numberWithPlus: true,
+          },
+          emailId: { required: true, noSpaces: true, strictEmail: true },
+          qualification: { required: true, noSpaces: true },
+          speciality: { required: true, noSpaces: true },
+          honorarium: { required: true },
+        },
+        errorPlacement: (error: JQuery<HTMLElement>, element: JQuery<HTMLElement>) => {
+          if (element.attr('name') === 'honorarium') {
+            element.closest('.col-md-6').find('.honorarium-error').html('').append(error)
+            return
+          }
+          error.insertAfter(element)
+        },
+      })
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [editingSpeaker])
+
+  // Compliance modal validator
+  useEffect(() => {
+    if (!showComplianceModal) {
+      if (complianceValidatorRef.current) {
+        try {
+          complianceValidatorRef.current.destroy()
+        } catch {
+          // ignore
+        }
+        complianceValidatorRef.current = null
+      }
+      return
+    }
+    let cancelled = false
+    loadJQueryValidate().then(($) => {
+      if (cancelled || !complianceFormRef.current) return
+      const $form = $(complianceFormRef.current) as JQuery<HTMLFormElement> & {
+        validate: JQueryValidatePlugin
+      }
+      complianceValidatorRef.current = $form.validate({
+        rules: {
+          enter_compliance_code: { required: true, noSpaces: true },
+        },
+      })
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [showComplianceModal])
+
   const validateStep1 = (isDraft: boolean): string | null => {
     if (!selectedTypeId) return 'Please select a webinar type.'
     if (multipleDivisionsWarning) return 'Webinar can be created for only one division at a time.'
     if (!isDraft) {
+      step1SubmittedRef.current = true
+      if (step1ValidatorRef.current && !step1ValidatorRef.current.form()) {
+        return 'Please fill all required fields correctly.'
+      }
       if (!meetingTypeId) return 'Please select Meeting Type.'
       if (!meetingDate) return 'Please select Meeting Date.'
       if (restrictedDates.includes(meetingDate)) return 'Selected meeting date is restricted.'
@@ -358,11 +717,9 @@ function CreateWebinarWizard() {
   }
 
   const saveStep1 = async (isDraft: boolean) => {
-    setErrorMsg('')
-    setSuccessMsg('')
     const err = validateStep1(isDraft)
     if (err) {
-      setErrorMsg(err)
+      toast.error(err)
       return
     }
 
@@ -394,7 +751,7 @@ function CreateWebinarWizard() {
       })
       const data = await res.json()
       if (!res.ok || data.status !== 1) {
-        setErrorMsg(data.message || 'Failed to save webinar details')
+        toast.error(data.message || 'Failed to save webinar details')
         return
       }
 
@@ -402,23 +759,28 @@ function CreateWebinarWizard() {
       setWebinarId(nextId)
 
       if (isDraft) {
-        setSuccessMsg('Webinar saved as draft successfully!')
+        toast.success('Webinar saved as draft successfully!')
         router.push('/ecme/drafts')
       } else {
-        setSuccessMsg('Data saved successfully!')
+        toast.success('Data saved successfully!')
         setStep(2)
       }
+    } catch {
+      toast.error('Something went wrong. Please try again.')
     } finally {
       setSaving(false)
     }
   }
 
   const handleAddSpeaker = async () => {
-    setErrorMsg('')
-    setSuccessMsg('')
     if (!webinarId) return
+    step2SubmittedRef.current = true
+    if (step2ValidatorRef.current && !step2ValidatorRef.current.form()) {
+      toast.error('Please fill all required speaker fields correctly.')
+      return
+    }
     if (!sbuSearch.trim() || !speakerAlias || !speakerName.trim() || !speakerContact.trim() || !speakerEmail.trim() || !speakerQual.trim() || !speakerSpec.trim() || !speakerPaid) {
-      setErrorMsg('Please fill all required speaker fields.')
+      toast.error('Please fill all required speaker fields.')
       return
     }
 
@@ -445,12 +807,14 @@ function CreateWebinarWizard() {
       })
       const d = await res.json()
       if (!res.ok || d.status !== 1) {
-        setErrorMsg(d.message || 'Failed to add speaker')
+        toast.error(d.message || 'Failed to add speaker')
         return
       }
       resetSpeakerForm()
-      setSuccessMsg('Speaker added successfully!')
+      toast.success('Speaker added successfully!')
       await loadExistingWebinar(webinarId)
+    } catch {
+      toast.error('Failed to add speaker')
     } finally {
       setSaving(false)
     }
@@ -458,6 +822,10 @@ function CreateWebinarWizard() {
 
   const handleUpdateSpeaker = async () => {
     if (!editingSpeaker || !webinarId) return
+    if (editSpeakerValidatorRef.current && !editSpeakerValidatorRef.current.form()) {
+      toast.error('Please fix the speaker validation errors.')
+      return
+    }
     setSaving(true)
     try {
       const res = await fetch('/api/ecme/speakers', {
@@ -478,10 +846,13 @@ function CreateWebinarWizard() {
       const d = await res.json()
       if (d.status === 1) {
         setEditingSpeaker(null)
+        toast.success('Speaker updated successfully!')
         await loadExistingWebinar(webinarId)
       } else {
-        setErrorMsg(d.message || 'Failed to update speaker')
+        toast.error(d.message || 'Failed to update speaker')
       }
+    } catch {
+      toast.error('Failed to update speaker')
     } finally {
       setSaving(false)
     }
@@ -489,16 +860,22 @@ function CreateWebinarWizard() {
 
   const handleDeleteSpeaker = async (spkId: number) => {
     if (!webinarId) return
-    const res = await fetch(`/api/ecme/speakers?id=${spkId}`, { method: 'DELETE' })
-    if (res.ok) {
-      await loadExistingWebinar(webinarId)
+    try {
+      const res = await fetch(`/api/ecme/speakers?id=${spkId}`, { method: 'DELETE' })
+      if (res.ok) {
+        toast.success('Speaker deleted successfully!')
+        await loadExistingWebinar(webinarId)
+      } else {
+        toast.error('Failed to delete speaker')
+      }
+    } catch {
+      toast.error('Failed to delete speaker')
     }
   }
 
   const handleStep2Next = () => {
-    setErrorMsg('')
     if (speakers.length === 0) {
-      setErrorMsg('Please add at least one speaker before continuing.')
+      toast.error('Please add at least one speaker before continuing.')
       return
     }
     const hasHonorarium = speakers.some((s) => String(s.speaker_data?.honorarium_paid) === '1')
@@ -511,7 +888,14 @@ function CreateWebinarWizard() {
 
   const saveComplianceAndProceed = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!complianceInput.trim() || !webinarId) return
+    if (complianceValidatorRef.current && !complianceValidatorRef.current.form()) {
+      toast.error('Please enter valid compliance code.')
+      return
+    }
+    if (!complianceInput.trim() || !webinarId) {
+      toast.error('Please enter compliance code.')
+      return
+    }
     setSaving(true)
     try {
       const res = await fetch(`/api/webinars/${webinarId}`, {
@@ -523,8 +907,13 @@ function CreateWebinarWizard() {
       if (d.status === 1) {
         setComplianceCode(complianceInput.trim())
         setShowComplianceModal(false)
+        toast.success('Compliance code saved!')
         setStep(3)
+      } else {
+        toast.error(d.message || 'Failed to save compliance code')
       }
+    } catch {
+      toast.error('Failed to save compliance code')
     } finally {
       setSaving(false)
     }
@@ -559,21 +948,19 @@ function CreateWebinarWizard() {
 
   const finalizeWebinar = async (isDraft: boolean) => {
     if (!webinarId) return
-    setErrorMsg('')
-    setSuccessMsg('')
 
     if (!isDraft) {
       if (!isLite) {
         if (!designRequirements.trim()) {
-          setErrorMsg('Please enter design requirements.')
+          toast.error('Please enter design requirements.')
           return
         }
         if (!designRefFile && !designPreviewUrl) {
-          setErrorMsg('Please upload a design reference image.')
+          toast.error('Please upload a design reference image.')
           return
         }
       } else if (!activeTemplate) {
-        setErrorMsg('Please select a template first.')
+        toast.error('Please select a template first.')
         return
       }
     }
@@ -609,13 +996,15 @@ function CreateWebinarWizard() {
       const res = await fetch('/api/ecme/webinar-finalize', { method: 'POST', body: fd })
       const d = await res.json()
       if (!res.ok || d.status !== 1) {
-        setErrorMsg(d.message || 'Failed to submit webinar')
+        toast.error(d.message || 'Failed to submit webinar')
         return
       }
 
       setShowConfirmModal(false)
-      setSuccessMsg(d.message)
+      toast.success(d.message || (isDraft ? 'Webinar saved as draft successfully!' : 'Webinar submitted successfully!'))
       router.push(d.redirectUrl || (isDraft ? '/ecme/drafts' : '/ecme/webinars'))
+    } catch {
+      toast.error('Failed to submit webinar')
     } finally {
       setSaving(false)
     }
@@ -645,8 +1034,6 @@ function CreateWebinarWizard() {
             Webinar can be created for only one division at a time. Please select a single division in the top header.
           </div>
         )}
-        {errorMsg && <div className="alert alert-danger py-2 small mt-2">{errorMsg}</div>}
-        {successMsg && <div className="alert alert-success py-2 small mt-2">{successMsg}</div>}
 
         <div className="row">
           <div className="col-12">
@@ -682,25 +1069,26 @@ function CreateWebinarWizard() {
 
                       {/* STEP 1: Webinar Detail */}
                       {step === 1 && (
-                        <div>
+                        <form id="step1Form" ref={step1FormRef} noValidate onSubmit={(e) => e.preventDefault()}>
                           <div className="row">
                             <div className="col-lg-4 col-md-4 col-sm-4 col-12">
                               <div className="mb-3">
                                 <label className="form-label">
                                   Meeting Type <span className="text-danger">*</span>
                                 </label>
-                                <select
-                                  className="form-select w-100"
-                                  value={meetingTypeId}
-                                  onChange={(e) => setMeetingTypeId(e.target.value)}
-                                >
-                                  <option value="">Select Meeting Type</option>
-                                  {meetingTypes.map((m) => (
-                                    <option key={m.id} value={m.id}>
-                                      {m.meeting_type_name}
-                                    </option>
-                                  ))}
-                                </select>
+                                <div className="multiselect-error">
+                                  <Select2Field
+                                    id="selectMeetingType"
+                                    name="selectMeetingType"
+                                    placeholder="Select Meeting Type"
+                                    value={meetingTypeId}
+                                    onChange={setMeetingTypeId}
+                                    options={meetingTypes.map((m) => ({
+                                      value: String(m.id),
+                                      label: m.meeting_type_name,
+                                    }))}
+                                  />
+                                </div>
                               </div>
                             </div>
 
@@ -709,11 +1097,15 @@ function CreateWebinarWizard() {
                                 <label className="form-label">
                                   Meeting Date <span className="text-danger">*</span>
                                 </label>
-                                <WebinarDateInput
-                                  value={meetingDate}
-                                  onChange={setMeetingDate}
-                                  restrictedDates={restrictedDates}
-                                />
+                                <div className="multiselect-error">
+                                  <WebinarDateInput
+                                    id="meetingDate"
+                                    name="meetingDate"
+                                    value={meetingDate}
+                                    onChange={setMeetingDate}
+                                    restrictedDates={restrictedDates}
+                                  />
+                                </div>
                               </div>
                             </div>
 
@@ -722,10 +1114,14 @@ function CreateWebinarWizard() {
                                 <label className="form-label">
                                   Meeting Time <span className="text-danger">*</span>
                                 </label>
-                                <WebinarTimeInput
-                                  value={meetingTime}
-                                  onChange={setMeetingTime}
-                                />
+                                <div className="multiselect-error">
+                                  <WebinarTimeInput
+                                    id="meetingTime"
+                                    name="meetingTime"
+                                    value={meetingTime}
+                                    onChange={setMeetingTime}
+                                  />
+                                </div>
                               </div>
                             </div>
 
@@ -734,19 +1130,22 @@ function CreateWebinarWizard() {
                                 <label className="form-label">
                                   Select Brand <span className="text-danger">*</span>
                                 </label>
-                                <MultiSelectField
-                                  placeholder="Select Brand"
-                                  options={brands.map((b) => ({
-                                    value: String(b.id),
-                                    label: b.brand_name || `Brand #${b.id}`,
-                                  }))}
-                                  selected={selectedBrandIds}
-                                  onChange={(ids) => {
-                                    setSelectedBrandIds(ids)
-                                    setSelectedTopicId('')
-                                  }}
-                                  showSelectAll={false}
-                                />
+                                <div className="multiselect-error">
+                                  <input type="hidden" name="brandName[]" value={selectedBrandIds.join(',')} />
+                                  <MultiSelectField
+                                    placeholder="Select Brand"
+                                    options={brands.map((b) => ({
+                                      value: String(b.id),
+                                      label: b.brand_name || `Brand #${b.id}`,
+                                    }))}
+                                    selected={selectedBrandIds}
+                                    onChange={(ids) => {
+                                      setSelectedBrandIds(ids)
+                                      setSelectedTopicId('')
+                                    }}
+                                    showSelectAll={false}
+                                  />
+                                </div>
                               </div>
                             </div>
 
@@ -755,21 +1154,24 @@ function CreateWebinarWizard() {
                                 <label className="form-label">
                                   Select Topic <span className="text-danger">*</span>
                                 </label>
-                                <select
-                                  className="form-select w-100"
-                                  value={selectedTopicId}
-                                  onChange={(e) => setSelectedTopicId(e.target.value)}
-                                >
-                                  <option value="">Select Topic</option>
-                                  {filteredTopics.map((t) => (
-                                    <option key={t.id} value={t.id}>
-                                      {t.webinar_topic_name}
-                                    </option>
-                                  ))}
-                                  {(user?.role === 'Division' || user?.role === 'Admin') && (
-                                    <option value="add_new">Add New Topic</option>
-                                  )}
-                                </select>
+                                <div className="multiselect-error">
+                                  <Select2Field
+                                    id="selectTopic"
+                                    name="selectTopic"
+                                    placeholder="Select Topic"
+                                    value={selectedTopicId}
+                                    onChange={setSelectedTopicId}
+                                    options={[
+                                      ...filteredTopics.map((t) => ({
+                                        value: String(t.id),
+                                        label: t.webinar_topic_name,
+                                      })),
+                                      ...(user?.role === 'Division' || user?.role === 'Admin'
+                                        ? [{ value: 'add_new', label: 'Add New Topic' }]
+                                        : []),
+                                    ]}
+                                  />
+                                </div>
                               </div>
                             </div>
 
@@ -779,15 +1181,19 @@ function CreateWebinarWizard() {
                                   <label className="form-label">
                                     New Topic Name <span className="text-danger">*</span>
                                   </label>
-                                  <input
-                                    type="text"
-                                    className="form-control"
-                                    placeholder="Enter here"
-                                    value={newTopicName}
-                                    onChange={(e) =>
-                                      setNewTopicName(e.target.value.replace(/[^a-zA-Z0-9 ]/g, ''))
-                                    }
-                                  />
+                                  <div className="multiselect-error">
+                                    <input
+                                      type="text"
+                                      id="new_topic_name"
+                                      name="new_topic_name"
+                                      className="form-control"
+                                      placeholder="Enter here"
+                                      value={newTopicName}
+                                      onChange={(e) =>
+                                        setNewTopicName(e.target.value.replace(/[^a-zA-Z0-9 ]/g, ''))
+                                      }
+                                    />
+                                  </div>
                                 </div>
                               </div>
                             )}
@@ -797,12 +1203,15 @@ function CreateWebinarWizard() {
                                 <label className="form-label">
                                   Select Zone <span className="text-danger">*</span>
                                 </label>
-                                <MultiSelectField
-                                  placeholder="Select Zone"
-                                  options={zones.map((z) => ({ value: z, label: z }))}
-                                  selected={selectedZones}
-                                  onChange={setSelectedZones}
-                                />
+                                <div className="multiselect-error">
+                                  <input type="hidden" name="selectZone[]" value={selectedZones.join(',')} />
+                                  <MultiSelectField
+                                    placeholder="Select Zone"
+                                    options={zones.map((z) => ({ value: z, label: z }))}
+                                    selected={selectedZones}
+                                    onChange={setSelectedZones}
+                                  />
+                                </div>
                               </div>
                             </div>
 
@@ -811,12 +1220,15 @@ function CreateWebinarWizard() {
                                 <label className="form-label">
                                   Select Territory <span className="text-danger">*</span>
                                 </label>
-                                <MultiSelectField
-                                  placeholder="Select Territory"
-                                  options={territories.map((t) => ({ value: t, label: t }))}
-                                  selected={selectedTerritories}
-                                  onChange={setSelectedTerritories}
-                                />
+                                <div className="multiselect-error">
+                                  <input type="hidden" name="selectTerritories[]" value={selectedTerritories.join(',')} />
+                                  <MultiSelectField
+                                    placeholder="Select Territory"
+                                    options={territories.map((t) => ({ value: t, label: t }))}
+                                    selected={selectedTerritories}
+                                    onChange={setSelectedTerritories}
+                                  />
+                                </div>
                               </div>
                             </div>
                           </div>
@@ -843,28 +1255,33 @@ function CreateWebinarWizard() {
                               </button>
                             </div>
                           </div>
-                        </div>
+                        </form>
                       )}
 
             {/* STEP 2: Speaker Detail */}
             {step === 2 && (
               <div>
+                <form id="step2Form" ref={step2FormRef} noValidate onSubmit={(e) => e.preventDefault()}>
                 <div className="row">
                   <div className="col-lg-3 col-md-3 col-sm-4 col-12">
                     <div className="mb-3 position-relative">
                       <label className="form-label">
                         Enter SBU/P Code <span className="text-danger">*</span>
                       </label>
-                      <input
-                        type="text"
-                        className="form-control"
-                        placeholder="Enter SBU Code/P"
-                        value={sbuSearch}
-                        onChange={(e) => {
-                          setDoctorId(null)
-                          setSbuSearch(e.target.value)
-                        }}
-                      />
+                      <div className="multiselect-error">
+                        <input
+                          type="text"
+                          id="sbu_code"
+                          name="sbu_code"
+                          className="form-control"
+                          placeholder="Enter SBU Code/P"
+                          value={sbuSearch}
+                          onChange={(e) => {
+                            setDoctorId(null)
+                            setSbuSearch(e.target.value)
+                          }}
+                        />
+                      </div>
                       {doctorMatches.length > 0 && (
                         <div
                           className="list-group position-absolute w-100 shadow-sm"
@@ -893,17 +1310,21 @@ function CreateWebinarWizard() {
                       <label className="form-label">
                         Speaker Alias <span className="text-danger">*</span>
                       </label>
-                      <select
-                        className="form-select"
-                        value={speakerAlias}
-                        onChange={(e) => setSpeakerAlias(e.target.value)}
-                      >
-                        <option value="">Select Alias</option>
-                        <option value="Mr.">Mr.</option>
-                        <option value="Mrs.">Mrs.</option>
-                        <option value="Dr.">Dr.</option>
-                        <option value="Prof.">Prof.</option>
-                      </select>
+                      <div className="multiselect-error">
+                        <Select2Field
+                          id="speaker_alias"
+                          name="speaker_alias"
+                          placeholder="Select Alias"
+                          value={speakerAlias}
+                          onChange={setSpeakerAlias}
+                          options={[
+                            { value: 'Mr.', label: 'Mr.' },
+                            { value: 'Mrs.', label: 'Mrs.' },
+                            { value: 'Dr.', label: 'Dr.' },
+                            { value: 'Prof.', label: 'Prof.' },
+                          ]}
+                        />
+                      </div>
                     </div>
                   </div>
 
@@ -914,6 +1335,8 @@ function CreateWebinarWizard() {
                       </label>
                       <input
                         type="text"
+                        id="speaker_name"
+                        name="speaker_name"
                         className="form-control"
                         placeholder="Enter Speaker Name"
                         value={speakerName}
@@ -929,6 +1352,8 @@ function CreateWebinarWizard() {
                       </label>
                       <input
                         type="text"
+                        id="speaker_contact"
+                        name="speaker_contact"
                         className="form-control"
                         placeholder="Enter here"
                         value={speakerContact}
@@ -944,6 +1369,8 @@ function CreateWebinarWizard() {
                       </label>
                       <input
                         type="email"
+                        id="speaker_email"
+                        name="speaker_email"
                         className="form-control"
                         placeholder="Enter Email ID"
                         value={speakerEmail}
@@ -957,24 +1384,28 @@ function CreateWebinarWizard() {
                       <label className="form-label">
                         Upload Photo <span className="text-danger">*</span>
                       </label>
-                      <div className="d-flex align-items-center gap-2">
-                        <input
-                          type="file"
-                          className="form-control"
-                          accept="image/*"
-                          disabled={uploadingPhoto}
-                          onChange={(e) => {
-                            const f = e.target.files?.[0]
-                            if (f) handlePhotoUpload(f, 'add')
-                          }}
-                        />
-                        {speakerPhoto && (
-                          <img
-                            src={`/storage/webinar_speaker_image/${speakerPhoto}`}
-                            alt="Speaker"
-                            style={{ width: 38, height: 35, objectFit: 'cover', borderRadius: 4, border: '1px solid #ccc' }}
+                      <div className="multiselect-error">
+                        <input type="hidden" id="uploadPhoto_add" name="uploadPhoto" value={speakerPhoto} />
+                        <div className="d-flex align-items-center gap-2">
+                          <input
+                            type="file"
+                            id="imageProfile_add"
+                            className="form-control"
+                            accept="image/*"
+                            disabled={uploadingPhoto}
+                            onChange={(e) => {
+                              const f = e.target.files?.[0]
+                              if (f) handlePhotoUpload(f, 'add')
+                            }}
                           />
-                        )}
+                          {speakerPhoto && (
+                            <img
+                              src={`/storage/webinar_speaker_image/${speakerPhoto}`}
+                              alt="Speaker"
+                              style={{ width: 38, height: 35, objectFit: 'cover', borderRadius: 4, border: '1px solid #ccc' }}
+                            />
+                          )}
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -986,6 +1417,8 @@ function CreateWebinarWizard() {
                       </label>
                       <input
                         type="text"
+                        id="speaker_qualification"
+                        name="speaker_qualification"
                         className="form-control"
                         placeholder="Enter Qualification"
                         value={speakerQual}
@@ -1001,6 +1434,8 @@ function CreateWebinarWizard() {
                       </label>
                       <input
                         type="text"
+                        id="speaker_speciality"
+                        name="speaker_speciality"
                         className="form-control"
                         placeholder="Enter Speciality"
                         value={speakerSpec}
@@ -1019,6 +1454,7 @@ function CreateWebinarWizard() {
                           type="radio"
                           className="form-check-input mt-0"
                           name="paid"
+                          value="1"
                           checked={speakerPaid === '1'}
                           onChange={() => setSpeakerPaid('1')}
                         />
@@ -1029,12 +1465,14 @@ function CreateWebinarWizard() {
                           type="radio"
                           className="form-check-input mt-0"
                           name="paid"
+                          value="0"
                           checked={speakerPaid === '0'}
                           onChange={() => setSpeakerPaid('0')}
                         />
                         No
                       </label>
                     </div>
+                    <div className="honorarium-error"></div>
                   </div>
 
                   <div className="col-12 text-end mt-2">
@@ -1055,6 +1493,7 @@ function CreateWebinarWizard() {
                     </button>
                   </div>
                 </div>
+                </form>
 
                 <hr />
 
@@ -1165,7 +1604,10 @@ function CreateWebinarWizard() {
                     <button
                       type="button"
                       className="btn btn-yellow save_as_draft"
-                      onClick={() => router.push('/ecme/drafts')}
+                      onClick={() => {
+                        toast.success('Webinar saved as draft successfully!')
+                        router.push('/ecme/drafts')
+                      }}
                     >
                       <i className="fa-regular fa-file me-1"></i>
                       Save As Draft
@@ -1185,7 +1627,13 @@ function CreateWebinarWizard() {
 
             {/* STEP 3: Template */}
             {step === 3 && (
-              <div>
+              <form id="templateForm" ref={templateFormRef} noValidate onSubmit={(e) => e.preventDefault()}>
+                <input
+                  type="hidden"
+                  id="template_id"
+                  name="template_id"
+                  value={activeTemplate?.id ? String(activeTemplate.id) : ''}
+                />
                 {isLite ? (
                   <div className="row g-3">
                     <div className="col-lg-3 col-md-4 col-sm-4 col-12">
@@ -1238,6 +1686,8 @@ function CreateWebinarWizard() {
                           Design Requirements <span className="text-danger">*</span>
                         </label>
                         <textarea
+                          id="design_requirements"
+                          name="design_requirements"
                           className="form-control"
                           rows={4}
                           maxLength={550}
@@ -1260,36 +1710,40 @@ function CreateWebinarWizard() {
                         <label className="form-label">
                           Upload Design Reference <span className="text-danger">*</span>
                         </label>
-                        <div className="rs_upload_img">
-                          <input
-                            type="file"
-                            accept="image/*"
-                            onChange={(e) => {
-                              const file = e.target.files?.[0] || null
-                              setDesignRefFile(file)
-                              if (file) {
-                                const url = URL.createObjectURL(file)
-                                setDesignPreviewUrl(url)
-                              }
-                            }}
-                          />
-                          <i className="fa-solid fa-cloud-arrow-up fs-7"></i>
-                          <h5>File Upload Design Reference</h5>
-                          {designPreviewUrl && (
-                            <div className="mt-3">
-                              <img
-                                src={designPreviewUrl}
-                                alt="Design Preview"
-                                className="img-fluid"
-                                style={{
-                                  width: 'auto',
-                                  maxHeight: 220,
-                                  borderRadius: 12,
-                                  boxShadow: '0 6px 15px rgba(0,0,0,0.15)',
-                                }}
-                              />
-                            </div>
-                          )}
+                        <div className="multiselect-error">
+                          <div className="rs_upload_img">
+                            <input
+                              type="file"
+                              id="design_reference_file"
+                              name="design_reference_file"
+                              accept="image/*"
+                              onChange={(e) => {
+                                const file = e.target.files?.[0] || null
+                                setDesignRefFile(file)
+                                if (file) {
+                                  const url = URL.createObjectURL(file)
+                                  setDesignPreviewUrl(url)
+                                }
+                              }}
+                            />
+                            <i className="fa-solid fa-cloud-arrow-up fs-7"></i>
+                            <h5>File Upload Design Reference</h5>
+                            {designPreviewUrl && (
+                              <div className="mt-3">
+                                <img
+                                  src={designPreviewUrl}
+                                  alt="Design Preview"
+                                  className="img-fluid"
+                                  style={{
+                                    width: 'auto',
+                                    maxHeight: 220,
+                                    borderRadius: 12,
+                                    boxShadow: '0 6px 15px rgba(0,0,0,0.15)',
+                                  }}
+                                />
+                              </div>
+                            )}
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -1320,14 +1774,20 @@ function CreateWebinarWizard() {
                       type="button"
                       className="btn btn-success"
                       disabled={saving}
-                      onClick={() => setShowConfirmModal(true)}
+                      onClick={() => {
+                        if (templateValidatorRef.current && !templateValidatorRef.current.form()) {
+                          toast.error('Please complete all required template fields.')
+                          return
+                        }
+                        setShowConfirmModal(true)
+                      }}
                     >
                       <i className="fa-solid fa-circle-check me-1"></i>
                       Submit
                     </button>
                   </div>
                 </div>
-              </div>
+              </form>
             )}
                     </div>
                   </div>
@@ -1397,6 +1857,7 @@ function CreateWebinarWizard() {
                   className="btn btn-primary"
                   onClick={() => {
                     if (!selectedTypeId) {
+                      toast.error('Please select a webinar type.')
                       setTypeError('Please select a webinar type.')
                       return
                     }
@@ -1431,11 +1892,14 @@ function CreateWebinarWizard() {
                 </button>
               </div>
               <div className="modal-body">
+                <form id="editSpeakerForm" ref={editSpeakerFormRef} noValidate onSubmit={(e) => e.preventDefault()}>
                 <div className="row g-3">
                   <div className="col-md-6">
                     <label className="form-label">WhatsApp No</label>
                     <input
                       type="text"
+                      id="whatsappNo"
+                      name="whatsappNo"
                       className="form-control"
                       value={editContact}
                       onChange={(e) => setEditContact(e.target.value)}
@@ -1445,6 +1909,8 @@ function CreateWebinarWizard() {
                     <label className="form-label">Email ID</label>
                     <input
                       type="email"
+                      id="emailId"
+                      name="emailId"
                       className="form-control"
                       value={editEmail}
                       onChange={(e) => setEditEmail(e.target.value)}
@@ -1454,6 +1920,8 @@ function CreateWebinarWizard() {
                     <label className="form-label">Qualification</label>
                     <input
                       type="text"
+                      id="qualification"
+                      name="qualification"
                       className="form-control"
                       value={editQual}
                       onChange={(e) => setEditQual(e.target.value)}
@@ -1463,6 +1931,8 @@ function CreateWebinarWizard() {
                     <label className="form-label">Speciality</label>
                     <input
                       type="text"
+                      id="speciality"
+                      name="speciality"
                       className="form-control"
                       value={editSpec}
                       onChange={(e) => setEditSpec(e.target.value)}
@@ -1472,6 +1942,8 @@ function CreateWebinarWizard() {
                     <label className="form-label">Upload Photo</label>
                     <input
                       type="file"
+                      id="imageProfile_edit"
+                      name="imageProfile"
                       className="form-control"
                       accept="image/*"
                       onChange={(e) => {
@@ -1487,6 +1959,8 @@ function CreateWebinarWizard() {
                         <input
                           type="radio"
                           className="form-check-input mt-0"
+                          name="honorarium"
+                          value="1"
                           checked={editPaid === '1'}
                           onChange={() => setEditPaid('1')}
                         />
@@ -1496,14 +1970,18 @@ function CreateWebinarWizard() {
                         <input
                           type="radio"
                           className="form-check-input mt-0"
+                          name="honorarium"
+                          value="0"
                           checked={editPaid === '0'}
                           onChange={() => setEditPaid('0')}
                         />
                         No
                       </label>
                     </div>
+                    <div className="honorarium-error"></div>
                   </div>
                 </div>
+                </form>
               </div>
               <div className="modal-footer justify-content-center">
                 <button
@@ -1536,7 +2014,7 @@ function CreateWebinarWizard() {
         >
           <div className="modal-dialog modal-dialog-centered">
             <div className="modal-content">
-              <form onSubmit={saveComplianceAndProceed}>
+              <form id="complianceForm" ref={complianceFormRef} noValidate onSubmit={saveComplianceAndProceed}>
                 <div className="modal-header">
                   <h1 className="modal-title fs-5">Compliance Code</h1>
                   <button
@@ -1556,9 +2034,10 @@ function CreateWebinarWizard() {
                   </small>
                   <input
                     type="text"
+                    id="enter_compliance_code"
+                    name="enter_compliance_code"
                     className="form-control"
                     placeholder="Enter here"
-                    required
                     value={complianceInput}
                     onChange={(e) => setComplianceInput(e.target.value)}
                   />

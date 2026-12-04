@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+import toast from 'react-hot-toast'
 import { useRouter } from 'next/navigation'
 
 export default function ForgotPasswordPage() {
@@ -9,14 +10,10 @@ export default function ForgotPasswordPage() {
   const [userId, setUserId] = useState<number | null>(null)
   const [otp, setOtp] = useState('')
   const [newPassword, setNewPassword] = useState('')
-  const [message, setMessage] = useState('')
-  const [error, setError] = useState('')
   const router = useRouter()
 
   const requestOtp = async (e: React.FormEvent) => {
     e.preventDefault()
-    setError('')
-    setMessage('')
     const res = await fetch('/api/auth/forgot-password', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -24,16 +21,15 @@ export default function ForgotPasswordPage() {
     })
     const data = await res.json()
     if (!res.ok || data.status !== 1) {
-      setError(data.message || 'Failed to generate OTP')
+      toast.error(data.message || 'Failed to generate OTP')
       return
     }
     setUserId(data.userId)
-    setMessage(data.message)
+    toast.success(data.message || 'OTP sent!')
   }
 
   const resetPassword = async (e: React.FormEvent) => {
     e.preventDefault()
-    setError('')
     const res = await fetch('/api/auth/verify-otp', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -41,9 +37,10 @@ export default function ForgotPasswordPage() {
     })
     const data = await res.json()
     if (!res.ok || data.status !== 1) {
-      setError(data.message || 'OTP verification failed')
+      toast.error(data.message || 'OTP verification failed')
       return
     }
+    toast.success('Password reset successfully!')
     router.push('/login')
   }
 
@@ -55,9 +52,6 @@ export default function ForgotPasswordPage() {
             <img src="/logo.png" alt="Glenmark" style={{ maxWidth: 140 }} />
           </div>
           <h5 className="text-center fw-semibold mb-3">Reset Password</h5>
-
-          {error && <div className="alert alert-danger py-2 small">{error}</div>}
-          {message && <div className="alert alert-info py-2 small">{message}</div>}
 
           {!userId ? (
             <form onSubmit={requestOtp}>

@@ -2,20 +2,19 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+import toast from 'react-hot-toast'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/components/AuthContext'
 
 export default function VendorLoginPage() {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const router = useRouter()
   const { refresh } = useAuth()
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
-    setError('')
     setLoading(true)
     try {
       const res = await fetch('/api/auth/login', {
@@ -25,11 +24,14 @@ export default function VendorLoginPage() {
       })
       const data = await res.json()
       if (!res.ok || data.status !== 1) {
-        setError(data.message || 'Invalid vendor credentials')
+        toast.error(data.message || 'Invalid vendor credentials')
         return
       }
       await refresh()
+      toast.success('Login successful!')
       router.push('/content-repo')
+    } catch {
+      toast.error('Unable to reach server')
     } finally {
       setLoading(false)
     }
@@ -44,7 +46,6 @@ export default function VendorLoginPage() {
           </div>
           <h5 className="text-center fw-semibold mb-1">Content Repository Vendor Login</h5>
           <p className="text-center text-muted small mb-4">Sign in with your vendor credentials</p>
-          {error && <div className="alert alert-danger py-2 small">{error}</div>}
           <form onSubmit={submit}>
             <div className="mb-3">
               <label className="form-label small fw-medium">Username / Email</label>

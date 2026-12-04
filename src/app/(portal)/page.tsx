@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useAuth } from '@/components/AuthContext'
 import DateRangePickerField from '@/components/DateRangePickerField'
+import Select2Field from '@/components/Select2Field'
 
 interface PieSlice {
   label: string
@@ -727,19 +728,19 @@ export default function DashboardPage() {
           <div>
             <div className="d-flex flex-wrap justify-content-end align-items-center gap-2 mb-3">
               {data.supportData.supportUsers.length > 0 && (
-                <select
-                  className="form-select form-select-sm"
-                  style={{ width: 220 }}
-                  value={assignTo}
-                  onChange={(e) => setAssignTo(e.target.value)}
-                >
-                  <option value="">All Support Persons</option>
-                  {data.supportData.supportUsers.map((su) => (
-                    <option key={su.id} value={su.id}>
-                      {su.name}
-                    </option>
-                  ))}
-                </select>
+                <div style={{ width: 220 }}>
+                  <Select2Field
+                    id="assign_to"
+                    placeholder="All Support Persons"
+                    value={assignTo}
+                    onChange={setAssignTo}
+                    compact
+                    options={data.supportData.supportUsers.map((su) => ({
+                      value: String(su.id),
+                      label: su.name,
+                    }))}
+                  />
+                </div>
               )}
               <DateRangePickerField
                 dtFrom={dtFrom}

@@ -3,26 +3,97 @@ import prisma from '@/lib/prisma'
 import { requireApiAuth } from '@/lib/auth'
 import { jsonErr, jsonOk, parseQuery } from '@/lib/api-utils'
 
+function extractBrandIds(webinarData: unknown): number[] {
+  const wd =
+    webinarData && typeof webinarData === 'object' && !Array.isArray(webinarData)
+      ? (webinarData as Record<string, unknown>)
+      : {}
+  const rawIds = wd.brand_id
+  const ids: number[] = []
+  if (Array.isArray(rawIds)) {
+    for (const item of rawIds) {
+      if (typeof item === 'number' && Number.isFinite(item) && item > 0) {
+        ids.push(item)
+      } else {
+        for (const part of String(item).split(',')) {
+          const n = Number(part.trim())
+          if (Number.isFinite(n) && n > 0) ids.push(n)
+        }
+      }
+    }
+  } else if (typeof rawIds === 'string' || typeof rawIds === 'number') {
+    for (const part of String(rawIds).split(',')) {
+      const n = Number(part.trim())
+      if (Number.isFinite(n) && n > 0) ids.push(n)
+    }
+  }
+  return Array.from(new Set(ids))
+}
+
+function formatDateBadge(d: Date | string | null | undefined): string {
+  if (!d) return '-'
+  const dt = new Date(d)
+  if (Number.isNaN(dt.getTime())) return '-'
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+  const day = String(dt.getUTCDate()).padStart(2, '0')
+  const mon = months[dt.getUTCMonth()] || ''
+  const year = dt.getUTCFullYear()
+  return `${day} ${mon} ${year}`
+}
+
+function formatUtcTimeLabel(d: Date | string | null | undefined): string {
+  if (!d) return '-'
+  const dt = new Date(d)
+  if (Number.isNaN(dt.getTime())) return '-'
+  const h24 = dt.getUTCHours()
+  const mins = String(dt.getUTCMinutes()).padStart(2, '0')
+  const ampm = h24 >= 12 ? 'PM' : 'AM'
+  const h12 = String(h24 % 12 || 12).padStart(2, '0')
+  return `${h12}:${mins} ${ampm}`
+}
+
+function formatCreatedParts(d: Date | string | null | undefined): { date: string; time: string } {
+  if (!d) return { date: '', time: '' }
+  const dt = new Date(d)
+  if (Number.isNaN(dt.getTime())) return { date: '', time: '' }
+  const day = String(dt.getDate()).padStart(2, '0')
+  const month = String(dt.getMonth() + 1).padStart(2, '0')
+  const year = dt.getFullYear()
+  const h24 = dt.getHours()
+  const mins = String(dt.getMinutes()).padStart(2, '0')
+  const ampm = h24 >= 12 ? 'PM' : 'AM'
+  const h12 = String(h24 % 12 || 12).padStart(2, '0')
+  return {
+    date: `${day}/${month}/${year}`,
+    time: `${h12}:${mins} ${ampm}`,
+  }
+}
+
 export async function GET(req: NextRequest) {
   const { error, session } = await requireApiAuth()
   if (error || !session) return error!
 
-  const { page, limit, skip, search, status, divisionId } = parseQuery(req, session)
-  const where: Record<string, unknown> = { deleted_at: null }
-  if (divisionId > 0) where.division_id = divisionId
-  if (status && status !== 'all') where.webinar_step_status = status
-  if (search) {
-    where.OR = [{ webinar_id: { contains: search } }]
-  }
+  const { page, limit, skip, search, status, divisionIds } = parseQuery(req, session)
+  const { searchParams } = new URL(req.url)
+  const sortBy = (searchParams.get('sortBy') || '').trim()
+  const sortDir = (searchParams.get('sortDir') || 'desc').toLowerCase() === 'asc' ? 'asc' : 'desc'
 
-  const [rows, total, divisions, topics, types] = await Promise.all([
+  const where: Record<string, unknown> = { deleted_at: null }
+  if (session.role === 'Field') {
+    where.created_by = session.userId
+  } else if (divisionIds.length > 0) {
+    where.division_id = divisionIds.length === 1 ? divisionIds[0] : { in: divisionIds }
+  }
+  if (status && status !== 'all') where.webinar_step_status = status
+
+  const needsFullScan = Boolean(search) || Boolean(sortBy)
+
+  const [rows, divisions, topics, types, brands] = await Promise.all([
     prisma.webinar_request.findMany({
       where,
       orderBy: { id: 'desc' },
-      skip,
-      take: limit,
+      ...(needsFullScan ? {} : { skip, take: limit }),
     }),
-    prisma.webinar_request.count({ where }),
     prisma.divisions.findMany({
       where: { deleted_at: null },
       select: { id: true, division_name: true },
@@ -35,9 +106,141 @@ export async function GET(req: NextRequest) {
       where: { deleted_at: null },
       select: { id: true, type_name: true },
     }),
+    prisma.brand_master.findMany({
+      where: { deleted_at: null },
+      select: { id: true, brand_name: true },
+    }),
   ])
 
-  const webinarIds = rows.map((r) => r.id)
+  const divMap = new Map(divisions.map((d) => [d.id, d.division_name]))
+  const topicMap = new Map(topics.map((t) => [t.id, t.webinar_topic_name]))
+  const typeMap = new Map(types.map((t) => [t.id, t.type_name]))
+  const brandMap = new Map(brands.map((b) => [b.id, b.brand_name || '']))
+
+  const allRowIds = rows.map((r) => r.id)
+  const brandTagRows =
+    allRowIds.length > 0
+      ? await prisma.webinar_brand_tag.findMany({
+          where: { webinar_id: { in: allRowIds }, deleted_at: null },
+          select: { webinar_id: true, brand_id: true },
+        })
+      : []
+  const tagBrandMap = new Map<number, number[]>()
+  for (const bt of brandTagRows) {
+    const arr = tagBrandMap.get(bt.webinar_id) || []
+    arr.push(bt.brand_id)
+    tagBrandMap.set(bt.webinar_id, arr)
+  }
+
+  let enriched = rows.map((r) => {
+    const wd =
+      r.webinar_data && typeof r.webinar_data === 'object' && !Array.isArray(r.webinar_data)
+        ? (r.webinar_data as Record<string, unknown>)
+        : {}
+    const fromJsonBrandIds = extractBrandIds(r.webinar_data)
+    const fallbackBrandIds = tagBrandMap.get(r.id) || []
+    const effectiveBrandIds = fromJsonBrandIds.length > 0 ? fromJsonBrandIds : fallbackBrandIds
+    let brandNames = effectiveBrandIds
+      .map((bid) => brandMap.get(bid))
+      .filter((name): name is string => Boolean(name && name.trim()))
+    if (brandNames.length === 0 && r.webinar_id && /^\d+$/.test(r.webinar_id)) {
+      const legacy = brandMap.get(Number(r.webinar_id))
+      if (legacy) brandNames = [legacy]
+    }
+
+    const customTopic = typeof wd.new_topic_name === 'string' ? wd.new_topic_name.trim() : ''
+    const resolvedTopic = r.topic_id
+      ? topicMap.get(r.topic_id) || customTopic || '-'
+      : customTopic || '-'
+
+    const webinarTypeLabel = r.webinar_type_id === 2 ? 'Lite' : 'Prime'
+    const divisionName = divMap.get(r.division_id) || `Division #${r.division_id}`
+    const webinarDateLabel = formatDateBadge(r.webinar_date)
+    const webinarTimeLabel = formatUtcTimeLabel(r.webinar_time)
+    const createdParts = formatCreatedParts(r.created_at)
+
+    return {
+      ...r,
+      divisionName,
+      topicName: resolvedTopic,
+      typeName: typeMap.get(r.webinar_type_id) || webinarTypeLabel,
+      webinarTypeLabel,
+      brandNames,
+      webinarDateLabel,
+      webinarTimeLabel,
+      createdDateLabel: createdParts.date,
+      createdTimeLabel: createdParts.time,
+    }
+  })
+
+  if (search) {
+    const q = search.toLowerCase()
+    enriched = enriched.filter((item) => {
+      const haystack = [
+        item.webinar_id || '',
+        item.webinarTypeLabel,
+        item.divisionName,
+        item.brandNames.join(' '),
+        item.topicName,
+        item.webinarDateLabel,
+        item.webinarTimeLabel,
+        `${item.createdDateLabel} ${item.createdTimeLabel}`,
+      ]
+        .join(' ')
+        .toLowerCase()
+      return haystack.includes(q)
+    })
+  }
+
+  if (sortBy) {
+    enriched.sort((a, b) => {
+      let va: string | number = ''
+      let vb: string | number = ''
+      switch (sortBy) {
+        case 'webinar_type':
+          va = a.webinarTypeLabel
+          vb = b.webinarTypeLabel
+          break
+        case 'division_name':
+          va = a.divisionName
+          vb = b.divisionName
+          break
+        case 'brand_name':
+          va = a.brandNames.join(', ')
+          vb = b.brandNames.join(', ')
+          break
+        case 'webinar_topic_name':
+          va = a.topicName
+          vb = b.topicName
+          break
+        case 'webinar_date':
+          va = a.webinar_date ? new Date(a.webinar_date).getTime() : 0
+          vb = b.webinar_date ? new Date(b.webinar_date).getTime() : 0
+          break
+        case 'webinar_time':
+          va = a.webinar_time ? new Date(a.webinar_time).getTime() : 0
+          vb = b.webinar_time ? new Date(b.webinar_time).getTime() : 0
+          break
+        case 'created_at':
+          va = a.created_at ? new Date(a.created_at).getTime() : 0
+          vb = b.created_at ? new Date(b.created_at).getTime() : 0
+          break
+        default:
+          va = a.id
+          vb = b.id
+      }
+      if (va < vb) return sortDir === 'asc' ? -1 : 1
+      if (va > vb) return sortDir === 'asc' ? 1 : -1
+      return 0
+    })
+  }
+
+  const total = needsFullScan
+    ? enriched.length
+    : await prisma.webinar_request.count({ where })
+  const pagedRows = needsFullScan ? enriched.slice(skip, skip + limit) : enriched
+
+  const webinarIds = pagedRows.map((r) => r.id)
   const [speakerCounts, attendeeCounts] = await Promise.all([
     webinarIds.length > 0
       ? prisma.webinar_request_speaker.groupBy({
@@ -55,22 +258,16 @@ export async function GET(req: NextRequest) {
       : [],
   ])
 
-  const divMap = new Map(divisions.map((d) => [d.id, d.division_name]))
-  const topicMap = new Map(topics.map((t) => [t.id, t.webinar_topic_name]))
-  const typeMap = new Map(types.map((t) => [t.id, t.type_name]))
   const spkMap = new Map(speakerCounts.map((s) => [s.webinar_id, s._count._all]))
   const attMap = new Map(attendeeCounts.map((a) => [a.webinar_id, a._count._all]))
 
   return jsonOk({
-    items: rows.map((r) => ({
+    items: pagedRows.map((r) => ({
       ...r,
-      divisionName: divMap.get(r.division_id) || `Division #${r.division_id}`,
-      topicName: r.topic_id ? topicMap.get(r.topic_id) || 'Untitled Topic' : 'Untitled Topic',
-      typeName: typeMap.get(r.webinar_type_id) || 'Webinar',
       speakerCount: spkMap.get(r.id) || 0,
       attendeeCount: attMap.get(r.id) || 0,
     })),
-    pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    pagination: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) },
   })
 }
 
