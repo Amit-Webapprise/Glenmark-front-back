@@ -3,8 +3,91 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { filterMenuByRole, NavItem } from '@/lib/navigation'
+import { filterMenuByRole, NavChild, NavItem } from '@/config/navigation'
 import { useAuth } from '@/components/AuthContext'
+
+function baseRoute(href?: string) {
+  return href ? href.split('?')[0] : ''
+}
+
+function hasActiveDescendant(children: NavChild[] | undefined, pathname: string): boolean {
+  if (!children) return false
+  return children.some((c) => {
+    const base = baseRoute(c.path)
+    if (base && (pathname === base || (base !== '/' && pathname.startsWith(`${base}/`)))) {
+      return true
+    }
+    return hasActiveDescendant(c.children, pathname)
+  })
+}
+
+function SubMenuNode({
+  child,
+  pathname,
+  onNavigate,
+}: {
+  child: NavChild
+  pathname: string
+  onNavigate: () => void
+}) {
+  const activeDesc = hasActiveDescendant(child.children, pathname)
+  const [subOpen, setSubOpen] = useState(activeDesc)
+
+  if (child.children && child.children.length > 0) {
+    return (
+      <li className="sidebar-item side_line_two">
+        <button
+          type="button"
+          className={`sidebar-link ${activeDesc ? 'active' : ''}`}
+          style={{ width: '100%' }}
+          onClick={() => setSubOpen((o) => !o)}
+        >
+          <span className="show_active">
+            <i className="fa-solid fa-circle"></i>
+          </span>
+          <span className="hide-menu">{child.label}</span>
+          <i className={`fa-solid fa-angle-down ms-auto ${subOpen ? 'rotate-180' : ''}`}></i>
+        </button>
+        <ul className={`submenu submenu-nested ${subOpen ? 'open' : ''}`}>
+          {child.children.map((leaf) => {
+            const leafBase = baseRoute(leaf.path)
+            const leafActive = Boolean(
+              leafBase && (pathname === leafBase || pathname.startsWith(`${leafBase}/`))
+            )
+            return (
+              <li key={leaf.path || leaf.label} className="sidebar-item side_line_three">
+                <Link
+                  href={leaf.path || '/'}
+                  className={`sidebar-link ${leafActive ? 'active' : ''}`}
+                  onClick={onNavigate}
+                >
+                  <span className="show_active">
+                    <i className="fa-solid fa-circle"></i>
+                  </span>
+                  <span className="hide-menu">{leaf.label}</span>
+                </Link>
+              </li>
+            )
+          })}
+        </ul>
+      </li>
+    )
+  }
+
+  const base = baseRoute(child.path)
+  const active = Boolean(base && (pathname === base || pathname.startsWith(`${base}/`)))
+
+  return (
+    <li className="sidebar-item side_line_two">
+      <Link href={child.path || '/'} className={`sidebar-link ${active ? 'active' : ''}`} onClick={onNavigate}>
+        <span className="show_active">
+          <i className="fa-solid fa-circle"></i>
+        </span>
+        <span className="hide-menu">{child.label}</span>
+      </Link>
+    </li>
+  )
+}
 
 function SidebarItem({
   item,
@@ -16,9 +99,7 @@ function SidebarItem({
   onNavigate: () => void
 }) {
   const pathname = usePathname()
-  const hasActiveChild = Boolean(
-    item.children?.some((c) => pathname === c.path || pathname.startsWith(`${c.path}/`))
-  )
+  const hasActiveChild = hasActiveDescendant(item.children, pathname)
   const [open, setOpen] = useState(hasActiveChild)
 
   if (item.children && item.children.length > 0) {
@@ -30,36 +111,34 @@ function SidebarItem({
           onClick={() => setOpen((o) => !o)}
           title={collapsed ? item.label : undefined}
         >
-          <i className={`bi ${item.icon}`}></i>
+          <span>
+            <i className={item.icon}></i>
+          </span>
           {!collapsed && <span className="hide-menu">{item.label}</span>}
           {!collapsed && (
-            <i className={`bi bi-chevron-right arrow ms-auto ${open ? 'open' : ''}`}></i>
+            <i className={`fa-solid fa-angle-down arrow ms-auto ${open ? 'open' : ''}`}></i>
           )}
         </button>
         {!collapsed && (
-          <ul className={`submenu ${open ? 'open' : ''}`}>
-            {item.children.map((child) => {
-              const active = pathname === child.path || pathname.startsWith(`${child.path}/`)
-              return (
-                <li key={child.path}>
-                  <Link
-                    href={child.path}
-                    className={active ? 'active' : ''}
-                    onClick={onNavigate}
-                  >
-                    <i className="bi bi-dot"></i>
-                    {child.label}
-                  </Link>
-                </li>
-              )
-            })}
+          <ul className={`submenu side_one ${open ? 'open' : ''}`}>
+            {item.children.map((child) => (
+              <SubMenuNode
+                key={child.path || child.label}
+                child={child}
+                pathname={pathname}
+                onNavigate={onNavigate}
+              />
+            ))}
           </ul>
         )}
       </li>
     )
   }
 
-  const isActive = item.path === '/' ? pathname === '/' : pathname.startsWith(item.path || '')
+  const base = baseRoute(item.path)
+  const isActive =
+    base === '/' ? pathname === '/' : Boolean(base && pathname.startsWith(base))
+
   return (
     <li className="sidebar-item">
       <Link
@@ -68,7 +147,9 @@ function SidebarItem({
         onClick={onNavigate}
         title={collapsed ? item.label : undefined}
       >
-        <i className={`bi ${item.icon}`}></i>
+        <span>
+          <i className={item.icon}></i>
+        </span>
         {!collapsed && <span className="hide-menu">{item.label}</span>}
       </Link>
     </li>
@@ -79,38 +160,37 @@ export default function Sidebar({
   collapsed,
   mobileOpen,
   onCloseMobile,
+  onToggleCollapse,
 }: {
   collapsed: boolean
   mobileOpen: boolean
   onCloseMobile: () => void
+  onToggleCollapse?: () => void
 }) {
   const { user } = useAuth()
   const items = filterMenuByRole(user?.role || 'Division')
 
   return (
     <aside className={`left-sidebar ${collapsed ? 'collapsed' : ''} ${mobileOpen ? 'mobile-open' : ''}`}>
-      <div className="brand-logo">
-        <Link href="/" className="text-decoration-none d-flex align-items-center gap-2">
-          <div
-            style={{
-              width: 36,
-              height: 36,
-              background: '#1e40af',
-              borderRadius: 8,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0,
-            }}
-          >
-            <span style={{ color: '#fff', fontWeight: 700, fontSize: 14 }}>G</span>
-          </div>
-          {!collapsed && (
-            <span className="brand-logo-text" style={{ fontWeight: 700, color: '#1a202c', fontSize: 15 }}>
-              Glenmark Live
-            </span>
-          )}
+      <div className="brand-logo position-relative">
+        <Link href="/" className="text-nowrap logo-img d-flex align-items-center justify-content-center">
+          <img
+            src="/logo.png"
+            alt="Glenmark Live"
+            width={collapsed ? 55 : 90}
+            style={{ objectFit: 'contain' }}
+          />
         </Link>
+        {onToggleCollapse && (
+          <button
+            type="button"
+            className="open_1200 d-none d-xl-inline-flex"
+            onClick={onToggleCollapse}
+            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          >
+            <i className={`fa-solid ${collapsed ? 'fa-angle-right' : 'fa-angle-left'}`}></i>
+          </button>
+        )}
       </div>
       <nav className="sidebar-nav">
         <ul id="sidebarnav">

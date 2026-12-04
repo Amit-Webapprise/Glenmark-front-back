@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server'
 import prisma from '@/lib/prisma'
-import { requireApiAuth } from '@/lib/auth'
+import { hashPassword, requireApiAuth } from '@/lib/auth'
 import { jsonErr, jsonOk, parseQuery } from '@/lib/api-utils'
 
 export async function GET(
@@ -85,16 +85,122 @@ export async function POST(
   const { section } = await params
   const body = await req.json()
 
-  if (section === 'manage' && body.id && body.content_request_status) {
-    const item = await prisma.content_request.update({
-      where: { id: Number(body.id) },
+  if (section === 'manage') {
+    if (body.id && body.content_request_status) {
+      const item = await prisma.content_request.update({
+        where: { id: Number(body.id) },
+        data: {
+          content_request_status: body.content_request_status,
+          ...(body.content_request_status === 'Published' ? { published_date: new Date() } : {}),
+          updated_at: new Date(),
+        },
+      })
+      return jsonOk({ item, message: 'Content status updated' })
+    }
+
+    if (!body.content_title || !body.brand_id || !body.content_type_id) {
+      return jsonErr('content_title, brand_id, and content_type_id are required')
+    }
+    const item = await prisma.content_request.create({
       data: {
-        content_request_status: body.content_request_status,
-        updated_at: new Date(),
+        division_id: Number(body.division_id || session.divisionId || 1),
+        brand_id: Number(body.brand_id),
+        content_type_id: Number(body.content_type_id),
+        content_title: String(body.content_title).trim(),
+        content_id: body.content_id || `CNT-${Date.now().toString().slice(-8)}`,
+        content_file_draft: String(body.content_file_draft || 'draft.pdf'),
+        pyc_code: body.pyc_code || null,
+        created_by: session.userId,
+        content_request_status: 'MedicalApprovalPending',
+        status: 1,
+        created_at: new Date(),
       },
     })
-    return jsonOk({ item, message: 'Content status updated' })
+    return jsonOk({ item, message: 'Content request submitted' }, 201)
+  }
+
+  if (section === 'vendors') {
+    if (!body.company_name || !body.user_name || !body.name || !body.email) {
+      return jsonErr('company_name, user_name, name, and email are required')
+    }
+    const password = await hashPassword(String(body.password || 'Vendor@123'))
+    const item = await prisma.vendors.create({
+      data: {
+        company_name: String(body.company_name).trim(),
+        user_name: String(body.user_name).trim(),
+        name: String(body.name).trim(),
+        email: String(body.email).trim(),
+        password,
+        status: 1,
+        created_at: new Date(),
+      },
+      select: { id: true, company_name: true, user_name: true, name: true, email: true, status: true },
+    })
+    return jsonOk({ item, message: 'Vendor created' }, 201)
   }
 
   return jsonErr(`Unsupported action for ${section}`, 400)
+}
+
+export async function PATCH(
+  req: NextRequest,
+  { params }: { params: Promise<{ section: string }> }
+) {
+  const { error } = await requireApiAuth(['Admin', 'Division', 'Vendor'])
+  if (error) return error
+  const { section } = await params
+  const body = await req.json()
+  const id = Number(body.id)
+  if (!id) return jsonErr('id is required')
+
+  if (section === 'manage') {
+    const item = await prisma.content_request.update({
+      where: { id },
+      data: {
+        ...(body.content_request_status !== undefined && {
+          content_request_status: body.content_request_status,
+        }),
+        ...(body.content_file_final !== undefined && { content_file_final: body.content_file_final }),
+        ...(body.pyc_code !== undefined && { pyc_code: body.pyc_code }),
+        updated_at: new Date(),
+      },
+    })
+    return jsonOk({ item, message: 'Content request updated' })
+  }
+
+  if (section === 'vendors') {
+    const item = await prisma.vendors.update({
+      where: { id },
+      data: {
+        ...(body.status !== undefined && { status: Number(body.status) }),
+        ...(body.name !== undefined && { name: String(body.name) }),
+        ...(body.company_name !== undefined && { company_name: String(body.company_name) }),
+        updated_at: new Date(),
+      },
+      select: { id: true, company_name: true, user_name: true, name: true, email: true, status: true },
+    })
+    return jsonOk({ item, message: 'Vendor updated' })
+  }
+
+  return jsonErr(`PATCH not supported for ${section}`, 405)
+}
+
+export async function DELETE(
+  req: NextRequest,
+  { params }: { params: Promise<{ section: string }> }
+) {
+  const { error } = await requireApiAuth(['Admin', 'Division'])
+  if (error) return error
+  const { section } = await params
+  const id = Number(new URL(req.url).searchParams.get('id'))
+  if (!id) return jsonErr('id query parameter is required')
+
+  if (section === 'manage' || section === 'published') {
+    await prisma.content_request.update({ where: { id }, data: { deleted_at: new Date() } })
+  } else if (section === 'vendors') {
+    await prisma.vendors.update({ where: { id }, data: { deleted_at: new Date() } })
+  } else {
+    return jsonErr(`DELETE not supported for ${section}`, 405)
+  }
+  return jsonOk({ message: 'Record deleted' })
 }

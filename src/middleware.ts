@@ -23,6 +23,8 @@ const PUBLIC_PREFIXES = [
   '/webinar/attendee/',
   '/webinar/moderator/',
   '/api/public/',
+  '/api/webhooks/',
+  '/api/cron/',
 ]
 
 export async function middleware(request: NextRequest) {

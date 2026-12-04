@@ -38,6 +38,18 @@ export default function DraftWebinarsPage() {
           label: 'Status',
           render: (r) => <StatusBadge value={String(r.webinar_step_status || 'Draft')} />,
         },
+        {
+          key: 'actions',
+          label: 'Action',
+          render: (r) => (
+            <Link
+              href={`/ecme/create?id=${r.id}`}
+              className="btn btn-xs btn-outline-primary btn-sm py-0 px-2"
+            >
+              <i className="bi bi-pencil-square me-1"></i>Resume
+            </Link>
+          ),
+        },
       ]}
     />
   )

@@ -57,12 +57,7 @@ export async function GET(
       if (search) where.fso_template_name = { contains: search }
 
       const [items, total] = await Promise.all([
-        prisma.fso_template.findMany({
-          where,
-          orderBy: { id: 'desc' },
-          skip,
-          take: limit,
-        }),
+        prisma.fso_template.findMany({ where, orderBy: { id: 'desc' }, skip, take: limit }),
         prisma.fso_template.count({ where }),
       ])
       return jsonOk({ items, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } })
@@ -116,5 +111,84 @@ export async function POST(
     return jsonOk({ item, message: 'FSO template created' }, 201)
   }
 
+  if (section === 'analytics') {
+    if (!body.activity_media_field_id || !body.doctor_id) {
+      return jsonErr('activity_media_field_id and doctor_id are required')
+    }
+    const item = await prisma.activity_analytics.create({
+      data: {
+        activity_media_field_id: Number(body.activity_media_field_id),
+        doctor_id: Number(body.doctor_id),
+        field_data: body.field_data || {},
+        is_downloaded: Number(body.is_downloaded || 0),
+        is_copied: Number(body.is_copied || 0),
+        is_shared: Number(body.is_shared || 0),
+        created_by: session.userId,
+        created_at: new Date(),
+      },
+    })
+    return jsonOk({ item, message: 'Poster analytics recorded' }, 201)
+  }
+
   return jsonErr(`Unsupported action for ${section}`, 400)
+}
+
+export async function PATCH(
+  req: NextRequest,
+  { params }: { params: Promise<{ section: string }> }
+) {
+  const { error } = await requireApiAuth(['Admin', 'Division', 'Field'])
+  if (error) return error
+  const { section } = await params
+  const body = await req.json()
+  const id = Number(body.id)
+  if (!id) return jsonErr('id is required')
+
+  if (section === 'list') {
+    const item = await prisma.activities.update({
+      where: { id },
+      data: {
+        ...(body.activity_name !== undefined && { activity_name: String(body.activity_name) }),
+        ...(body.priority !== undefined && { priority: Number(body.priority) }),
+        ...(body.status !== undefined && { status: Number(body.status) }),
+        updated_at: new Date(),
+      },
+    })
+    return jsonOk({ item, message: 'Poster activity updated' })
+  }
+
+  if (section === 'fso-templates') {
+    const item = await prisma.fso_template.update({
+      where: { id },
+      data: {
+        ...(body.fso_template_name !== undefined && { fso_template_name: String(body.fso_template_name) }),
+        ...(body.message !== undefined && { message: String(body.message) }),
+        ...(body.status !== undefined && { status: Number(body.status) }),
+        updated_at: new Date(),
+      },
+    })
+    return jsonOk({ item, message: 'FSO template updated' })
+  }
+
+  return jsonErr(`PATCH not supported for ${section}`, 405)
+}
+
+export async function DELETE(
+  req: NextRequest,
+  { params }: { params: Promise<{ section: string }> }
+) {
+  const { error } = await requireApiAuth(['Admin', 'Division'])
+  if (error) return error
+  const { section } = await params
+  const id = Number(new URL(req.url).searchParams.get('id'))
+  if (!id) return jsonErr('id query parameter is required')
+
+  if (section === 'list') {
+    await prisma.activities.update({ where: { id }, data: { deleted_at: new Date() } })
+  } else if (section === 'fso-templates') {
+    await prisma.fso_template.update({ where: { id }, data: { deleted_at: new Date() } })
+  } else {
+    return jsonErr(`DELETE not supported for ${section}`, 405)
+  }
+  return jsonOk({ message: 'Record deleted' })
 }

@@ -8,3 +8,10 @@ out/
 npm-debug.log*
 .DS_Store
 next-env.d.ts
+*.tsbuildinfo
+public/storage/webinar_speaker_image/*
+!public/storage/webinar_speaker_image/.gitkeep
+public/storage/webinar_final_design/*
+!public/storage/webinar_final_design/.gitkeep
+public/storage/lite_webinar_pdf/*
+!public/storage/lite_webinar_pdf/.gitkeep

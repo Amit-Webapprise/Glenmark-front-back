@@ -74,20 +74,79 @@ export async function GET(req: NextRequest) {
   })
 }
 
+function parseTimeToUtcDate(timeStr: string | null | undefined): Date | null {
+  if (!timeStr) return null
+  const clean = String(timeStr).trim()
+  const match12 = clean.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i)
+  if (match12) {
+    let h = Number(match12[1])
+    const m = Number(match12[2])
+    const ampm = match12[3].toUpperCase()
+    if (ampm === 'PM' && h < 12) h += 12
+    if (ampm === 'AM' && h === 12) h = 0
+    return new Date(`1970-01-01T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00.000Z`)
+  }
+  const match24 = clean.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/)
+  if (match24) {
+    return new Date(
+      `1970-01-01T${String(Number(match24[1])).padStart(2, '0')}:${String(Number(match24[2])).padStart(2, '0')}:00.000Z`
+    )
+  }
+  return null
+}
+
 export async function POST(req: NextRequest) {
   const { error, session } = await requireApiAuth(['Admin', 'Division', 'Field'])
   if (error || !session) return error!
 
   const body = await req.json()
-  const divisionId = Number(body.division_id || session.divisionId || 1)
+  const activeDivs = session.divisionIds && session.divisionIds.length > 0 ? session.divisionIds : []
+  if (!body.division_id && activeDivs.length > 1) {
+    return jsonErr('Webinar can be created for only one division at a time.', 422)
+  }
+
+  const divisionId = Number(body.division_id || session.divisionId || 0)
   const webinarTypeId = Number(body.webinar_type_id || 1)
-  const topicId = body.topic_id ? Number(body.topic_id) : null
+  const topicId = body.topic_id && body.topic_id !== 'add_new' ? Number(body.topic_id) : null
   const meetingTypeId = body.meeting_type_id ? Number(body.meeting_type_id) : null
   const channelId = body.channel_id ? Number(body.channel_id) : null
 
-  if (!divisionId) return jsonErr('Division is required')
+  if (!divisionId) return jsonErr('Division is required', 422)
 
-  const code = `WEB-${Date.now().toString().slice(-8)}`
+  const division = await prisma.divisions.findUnique({
+    where: { id: divisionId },
+    select: { id: true, division_code: true },
+  })
+  if (!division) return jsonErr('Division not found!', 404)
+
+  if (body.webinar_date) {
+    const dateStr = String(body.webinar_date).slice(0, 10)
+    const restricted = await prisma.webinar_date_restrictions.findFirst({
+      where: {
+        deleted_at: null,
+        restricted_date: new Date(`${dateStr}T00:00:00.000Z`),
+      },
+    })
+    if (restricted) {
+      return jsonErr(`Selected date (${dateStr}) is restricted${restricted.reason ? `: ${restricted.reason}` : '.'}`, 422)
+    }
+  }
+
+  let generatedCode = body.webinar_id ? String(body.webinar_id) : ''
+  if (!generatedCode) {
+    const typeFlag = webinarTypeId === 1 ? 'P' : 'L'
+    for (let i = 0; i < 10; i++) {
+      const rand = Math.floor(1000000 + Math.random() * 9000000)
+      const candidate = `${division.division_code}${rand}${typeFlag}`.slice(0, 15)
+      const exists = await prisma.webinar_request.findFirst({ where: { webinar_id: candidate } })
+      if (!exists) {
+        generatedCode = candidate
+        break
+      }
+    }
+    if (!generatedCode) generatedCode = `${division.division_code}${Date.now().toString().slice(-7)}`.slice(0, 15)
+  }
+
   const created = await prisma.webinar_request.create({
     data: {
       division_id: divisionId,
@@ -95,8 +154,9 @@ export async function POST(req: NextRequest) {
       meeting_type_id: meetingTypeId,
       topic_id: topicId,
       channel_id: channelId,
-      webinar_id: body.webinar_id || code,
-      webinar_date: body.webinar_date ? new Date(body.webinar_date) : null,
+      webinar_id: generatedCode,
+      webinar_date: body.webinar_date ? new Date(`${String(body.webinar_date).slice(0, 10)}T00:00:00.000Z`) : null,
+      webinar_time: parseTimeToUtcDate(body.webinar_time),
       webinar_step_status: body.webinar_step_status || 'Draft',
       live_video_link: body.live_video_link || null,
       zoom_meet_link: body.zoom_meet_link || null,
@@ -106,5 +166,19 @@ export async function POST(req: NextRequest) {
     },
   })
 
-  return jsonOk({ item: created, message: 'Webinar created successfully' }, 201)
+  const wd = (body.webinar_data || {}) as Record<string, unknown>
+  const brandIds = Array.isArray(wd.brand_id)
+    ? wd.brand_id.map((x) => Number(x)).filter((n) => Number.isFinite(n) && n > 0)
+    : []
+  if (brandIds.length > 0) {
+    await prisma.webinar_brand_tag.createMany({
+      data: brandIds.map((brand_id) => ({
+        webinar_id: created.id,
+        brand_id,
+        created_at: new Date(),
+      })),
+    })
+  }
+
+  return jsonOk({ item: created, message: 'Data saved successfully!' }, 201)
 }

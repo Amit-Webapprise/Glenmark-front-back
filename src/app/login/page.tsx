@@ -41,8 +41,7 @@ function LoginForm() {
       }
       await refresh()
       const nextUrl = searchParams.get('next') || '/'
-      router.push(nextUrl)
-      router.refresh()
+      router.replace(nextUrl)
     } catch {
       setApiError('Unable to reach authentication server.')
     } finally {
@@ -53,11 +52,16 @@ function LoginForm() {
   return (
     <div style={styles.bgLogin}>
       <div style={styles.middleLogin}>
+        <img src="/assets/images/a01.png" alt="" style={{ ...styles.floatIcon, top: '14%', left: '10%' }} />
+        <img src="/assets/images/a02.png" alt="" style={{ ...styles.floatIcon, top: '16%', right: '10%' }} />
+        <img src="/assets/images/a03.png" alt="" style={{ ...styles.floatIcon, bottom: '16%', left: '12%' }} />
+        <img src="/assets/images/a04.png" alt="" style={{ ...styles.floatIcon, bottom: '14%', right: '12%' }} />
+
         <div style={styles.loginRs}>
           <div style={styles.logoLogin}>
-            <img src="/logo.png" alt="Glenmark" style={{ maxWidth: 160 }} />
+            <img src="/logo.png" alt="Glenmark" style={{ maxWidth: 150 }} />
           </div>
-          <h2 style={styles.heading}>Welcome back</h2>
+          <h2 style={styles.heading}>WELCOME TO GLENMARK LIVE</h2>
 
           {apiError && (
             <div className="alert alert-danger py-2 small" role="alert">
@@ -65,37 +69,37 @@ function LoginForm() {
             </div>
           )}
 
-          <form onSubmit={handleLogin}>
+          <form onSubmit={handleLogin} autoComplete="off">
             <div style={{ marginBottom: 16 }}>
-              <label style={styles.label}>User Name</label>
+              <label style={styles.label}>User Email</label>
               <div style={styles.userInput}>
                 <i className="bi bi-person" style={styles.iconLeft}></i>
                 <input
                   type="text"
-                  placeholder="Enter User Name or Email"
+                  placeholder="Enter User Name"
                   value={username}
                   onChange={(e) => {
                     setUsername(e.target.value)
                     setErrors((p) => ({ ...p, username: false }))
                   }}
-                  style={{ ...styles.input, borderColor: errors.username ? 'red' : '#fac1c3' }}
+                  style={{ ...styles.input, borderColor: errors.username ? '#ed1c24' : '#FAC1C3' }}
                 />
               </div>
             </div>
 
-            <div style={{ marginBottom: 12 }}>
+            <div style={{ marginBottom: 10 }}>
               <label style={styles.label}>Password</label>
               <div style={styles.userInput}>
                 <i className="bi bi-lock" style={styles.iconLeft}></i>
                 <input
                   type={showPassword ? 'text' : 'password'}
-                  placeholder="Enter Password"
+                  placeholder="Password"
                   value={password}
                   onChange={(e) => {
                     setPassword(e.target.value)
                     setErrors((p) => ({ ...p, password: false }))
                   }}
-                  style={{ ...styles.input, borderColor: errors.password ? 'red' : '#fac1c3' }}
+                  style={{ ...styles.input, borderColor: errors.password ? '#ed1c24' : '#FAC1C3' }}
                 />
                 <span
                   onClick={() => setShowPassword((p) => !p)}
@@ -107,24 +111,18 @@ function LoginForm() {
               </div>
             </div>
 
-            <div style={{ marginBottom: 4 }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, cursor: 'pointer' }}>
-                <input
-                  type="checkbox"
-                  style={{ width: 15, height: 15, accentColor: '#ed1c24', cursor: 'pointer' }}
-                />
-                Remember Me
-              </label>
-            </div>
-
-            <button type="submit" disabled={submitting} style={styles.loginBtn}>
+            <button
+              type="submit"
+              disabled={submitting}
+              style={{
+                ...styles.loginBtn,
+                background: submitting ? '#ed1c24' : '#333333',
+              }}
+            >
               {submitting ? 'Signing in...' : 'Login'}
             </button>
 
             <div className="d-flex justify-content-between align-items-center mt-2">
-              <Link href="/vendor/login" className="small text-muted text-decoration-none">
-                Vendor Portal
-              </Link>
               <Link href="/forgot-password" style={styles.forgotLink}>
                 <b>Forgot Password?</b>
               </Link>
@@ -161,34 +159,44 @@ const styles: Record<string, React.CSSProperties> = {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 20,
+    padding: 24,
+    position: 'relative',
+  },
+  floatIcon: {
+    position: 'absolute',
+    width: 52,
+    opacity: 0.65,
+    pointerEvents: 'none',
   },
   loginRs: {
-    background: 'rgba(255,255,255,0.92)',
+    background: 'transparent',
+    boxShadow: 'none',
+    border: '0px solid #ffd7d9',
     borderRadius: 16,
-    maxWidth: 420,
+    maxWidth: 350,
     width: '100%',
-    padding: 28,
-    boxShadow: '0 8px 30px rgba(0,0,0,0.06)',
+    position: 'relative',
+    zIndex: 2,
   },
   logoLogin: {
     textAlign: 'center',
-    paddingBottom: 12,
-    marginBottom: 12,
+    paddingBottom: 8,
+    marginBottom: 8,
   },
   heading: {
     textAlign: 'center',
     marginBottom: 24,
-    fontSize: 26,
-    fontWeight: 600,
+    fontSize: 22,
+    fontWeight: 700,
     color: '#1a1a1a',
+    letterSpacing: '0.5px',
   },
   label: {
     display: 'block',
     marginBottom: 6,
     fontWeight: 500,
-    fontSize: 14,
-    color: '#000',
+    fontSize: 13.5,
+    color: '#000000',
   },
   userInput: {
     position: 'relative',
@@ -197,12 +205,13 @@ const styles: Record<string, React.CSSProperties> = {
   },
   input: {
     width: '100%',
-    padding: '10px 44px',
-    border: '1px solid #fac1c3',
+    height: 42,
+    padding: '0 44px',
+    border: '1px solid #FAC1C3',
     borderRadius: 8,
     fontSize: 14,
     outline: 'none',
-    background: '#fff',
+    background: '#ffffff',
     color: '#1a1a1a',
   },
   iconLeft: {
@@ -225,7 +234,7 @@ const styles: Record<string, React.CSSProperties> = {
     alignItems: 'center',
     justifyContent: 'center',
     width: 40,
-    borderLeft: '1px solid #fac1c3',
+    borderLeft: '1px solid #FAC1C3',
     color: '#c3c3c3',
     cursor: 'pointer',
     fontSize: 14,
@@ -233,19 +242,19 @@ const styles: Record<string, React.CSSProperties> = {
   loginBtn: {
     display: 'block',
     width: '100%',
-    padding: '12px 30px',
-    marginTop: 20,
+    padding: '11px 30px',
+    marginTop: 18,
     marginBottom: 10,
-    background: '#333',
-    color: '#fff',
+    background: '#333333',
+    color: '#ffffff',
     border: 'none',
-    borderRadius: 5,
+    borderRadius: 6,
     fontSize: 15,
     fontWeight: 500,
     cursor: 'pointer',
   },
   forgotLink: {
-    color: '#000',
+    color: '#000000',
     fontSize: 13,
     textDecoration: 'none',
   },

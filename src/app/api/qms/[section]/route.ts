@@ -28,12 +28,7 @@ export async function GET(
         ]
       }
       const [items, total] = await Promise.all([
-        prisma.qms_other_query_request.findMany({
-          where,
-          orderBy: { id: 'desc' },
-          skip,
-          take: limit,
-        }),
+        prisma.qms_other_query_request.findMany({ where, orderBy: { id: 'desc' }, skip, take: limit }),
         prisma.qms_other_query_request.count({ where }),
       ])
       return jsonOk({ items, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } })
@@ -48,23 +43,25 @@ export async function GET(
       return jsonOk({ types, categories, subCategories, assets })
     }
     case 'chat': {
-      const types = await prisma.qms_types_master.findMany({
-        where: { deleted_at: null, status: 1 },
-        orderBy: { display_order: 'asc' },
-      })
-      const categories = await prisma.qms_category.findMany({
-        where: { deleted_at: null, status: 1 },
-        orderBy: { display_order: 'asc' },
-      })
-      const subCategories = await prisma.qms_sub_category.findMany({
-        where: { deleted_at: null, status: 1 },
-        orderBy: { display_order: 'asc' },
-      })
-      const myQueries = await prisma.qms_other_query_request.findMany({
-        where: { deleted_at: null, user_id: session.userId },
-        orderBy: { id: 'desc' },
-        take: 15,
-      })
+      const [types, categories, subCategories, myQueries] = await Promise.all([
+        prisma.qms_types_master.findMany({
+          where: { deleted_at: null, status: 1 },
+          orderBy: { display_order: 'asc' },
+        }),
+        prisma.qms_category.findMany({
+          where: { deleted_at: null, status: 1 },
+          orderBy: { display_order: 'asc' },
+        }),
+        prisma.qms_sub_category.findMany({
+          where: { deleted_at: null, status: 1 },
+          orderBy: { display_order: 'asc' },
+        }),
+        prisma.qms_other_query_request.findMany({
+          where: { deleted_at: null, user_id: session.userId },
+          orderBy: { id: 'desc' },
+          take: 15,
+        }),
+      ])
       return jsonOk({ types, categories, subCategories, myQueries })
     }
     default:
@@ -131,6 +128,35 @@ export async function POST(
   }
 
   if (section === 'categories') {
+    if (body.kind === 'type') {
+      if (!body.type_name) return jsonErr('type_name is required')
+      const item = await prisma.qms_types_master.create({
+        data: {
+          type_name: String(body.type_name).trim(),
+          display_order: Number(body.display_order || 1),
+          status: 1,
+          created_at: new Date(),
+        },
+      })
+      return jsonOk({ item, message: 'QMS type created' }, 201)
+    }
+
+    if (body.kind === 'sub-category') {
+      if (!body.sub_category_name || !body.qms_category_id) {
+        return jsonErr('sub_category_name and qms_category_id are required')
+      }
+      const item = await prisma.qms_sub_category.create({
+        data: {
+          qms_category_id: Number(body.qms_category_id),
+          sub_category_name: String(body.sub_category_name).trim(),
+          display_order: Number(body.display_order || 1),
+          status: 1,
+          created_at: new Date(),
+        },
+      })
+      return jsonOk({ item, message: 'QMS sub-category created' }, 201)
+    }
+
     if (!body.category_name || !body.qms_type_id) {
       return jsonErr('category_name and qms_type_id are required')
     }
@@ -147,4 +173,79 @@ export async function POST(
   }
 
   return jsonErr(`Unsupported action for ${section}`, 400)
+}
+
+export async function PATCH(
+  req: NextRequest,
+  { params }: { params: Promise<{ section: string }> }
+) {
+  const { error, session } = await requireApiAuth()
+  if (error || !session) return error!
+  const { section } = await params
+  const body = await req.json()
+  if (!body.id) return jsonErr('id is required')
+
+  if (section === 'queries') {
+    const item = await prisma.qms_other_query_request.update({
+      where: { id: BigInt(body.id) },
+      data: {
+        ...(body.qms_request_status !== undefined && {
+          qms_request_status: Number(body.qms_request_status),
+        }),
+        ...(body.resolved_comment !== undefined && { resolved_comment: body.resolved_comment }),
+        ...(body.reopen_comment !== undefined && {
+          reopen_comment: body.reopen_comment,
+          reopen_at: new Date(),
+          reopen_count: { increment: 1 },
+        }),
+        updated_at: new Date(),
+      },
+    })
+    return jsonOk({ item, message: 'Query updated' })
+  }
+
+  if (section === 'categories') {
+    const id = Number(body.id)
+    if (body.kind === 'type') {
+      const item = await prisma.qms_types_master.update({
+        where: { id },
+        data: { status: Number(body.status ?? 1), updated_at: new Date() },
+      })
+      return jsonOk({ item, message: 'QMS type updated' })
+    }
+    if (body.kind === 'sub-category') {
+      const item = await prisma.qms_sub_category.update({
+        where: { id },
+        data: { status: Number(body.status ?? 1), updated_at: new Date() },
+      })
+      return jsonOk({ item, message: 'QMS sub-category updated' })
+    }
+    const item = await prisma.qms_category.update({
+      where: { id },
+      data: { status: Number(body.status ?? 1), updated_at: new Date() },
+    })
+    return jsonOk({ item, message: 'QMS category updated' })
+  }
+
+  return jsonErr(`PATCH not supported for ${section}`, 405)
+}
+
+export async function DELETE(
+  req: NextRequest,
+  { params }: { params: Promise<{ section: string }> }
+) {
+  const { error } = await requireApiAuth(['Admin', 'Division'])
+  if (error) return error
+  const { section } = await params
+  const id = new URL(req.url).searchParams.get('id')
+  if (!id) return jsonErr('id query parameter is required')
+
+  if (section === 'queries') {
+    await prisma.qms_other_query_request.update({
+      where: { id: BigInt(id) },
+      data: { deleted_at: new Date() },
+    })
+    return jsonOk({ message: 'Query deleted' })
+  }
+  return jsonErr(`DELETE not supported for ${section}`, 405)
 }

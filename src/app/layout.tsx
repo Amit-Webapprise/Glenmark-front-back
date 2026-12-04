@@ -12,8 +12,13 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
-      <body>
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <link rel="shortcut icon" type="image/png" href="/assets/images/favicon.png" />
+        <link rel="stylesheet" href="/assets/css/all.min.css" />
+        <link rel="stylesheet" href="/assets/css/remixicon.min.css" />
+      </head>
+      <body suppressHydrationWarning>
         <BootstrapClient />
         <AuthProvider>{children}</AuthProvider>
       </body>

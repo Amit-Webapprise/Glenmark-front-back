@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server'
 import prisma from '@/lib/prisma'
 import { requireApiAuth } from '@/lib/auth'
 import { jsonErr, jsonOk, parseQuery } from '@/lib/api-utils'
+import { generateQrCodePng } from '@/lib/services/qrcode'
 
 export async function GET(
   req: NextRequest,
@@ -52,12 +53,7 @@ export async function GET(
         ]
       }
       const [items, total] = await Promise.all([
-        prisma.doctor_landing_page_uid.findMany({
-          where,
-          orderBy: { id: 'desc' },
-          skip,
-          take: limit,
-        }),
+        prisma.doctor_landing_page_uid.findMany({ where, orderBy: { id: 'desc' }, skip, take: limit }),
         prisma.doctor_landing_page_uid.count({ where }),
       ])
       return jsonOk({ items, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } })
@@ -136,5 +132,101 @@ export async function POST(
     return jsonOk({ item, message: 'Doctor added successfully' }, 201)
   }
 
+  if (section === 'landing-pages') {
+    if (body.action === 'generate-qr' && body.id) {
+      const doc = await prisma.doctor_landing_page_uid.findUnique({ where: { id: Number(body.id) } })
+      if (!doc) return jsonErr('Landing page record not found', 404)
+      const baseDomain = (process.env.QR_URL || process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000').replace(/\/+$/, '')
+      const slug = (doc.doctor_name || doc.uid).toLowerCase().replace(/[^a-z0-9]+/g, '') || doc.uid.toLowerCase()
+      const fileName = `qr${doc.uid}${Math.floor(100000 + Math.random() * 900000)}.png`
+      const qrSlug = fileName.replace(/\.png$/i, '').toLowerCase()
+      const stored = await generateQrCodePng(`${baseDomain}/${slug}/${qrSlug}`, fileName)
+      const updated = await prisma.doctor_landing_page_uid.update({
+        where: { id: doc.id },
+        data: { qr_image: fileName, qr_generate_status: 3, updated_at: new Date() },
+      })
+      return jsonOk({ item: updated, qrUrl: stored.url, message: 'QR generated' })
+    }
+
+    if (!body.doctor_name) return jsonErr('doctor_name is required')
+    const uid = body.uid ? String(body.uid).trim() : `LP-${Date.now().toString().slice(-8)}`
+    const item = await prisma.doctor_landing_page_uid.create({
+      data: {
+        uid,
+        doctor_name: String(body.doctor_name).trim(),
+        qualification: body.qualification || null,
+        speciality: body.speciality || null,
+        clinic_name: body.clinic_name || null,
+        status: 1,
+        qr_generate_status: 0,
+        created_at: new Date(),
+      },
+    })
+    return jsonOk({ item, message: 'Landing page UID created' }, 201)
+  }
+
   return jsonErr(`POST not supported for ${section}`, 405)
+}
+
+export async function PATCH(
+  req: NextRequest,
+  { params }: { params: Promise<{ section: string }> }
+) {
+  const { error } = await requireApiAuth(['Admin', 'Division', 'Field'])
+  if (error) return error
+  const { section } = await params
+  const body = await req.json()
+  const id = Number(body.id)
+  if (!id) return jsonErr('id is required')
+
+  if (section === 'list') {
+    const item = await prisma.doctors.update({
+      where: { id },
+      data: {
+        ...(body.doctor_name !== undefined && { doctor_name: String(body.doctor_name) }),
+        ...(body.speciality !== undefined && { speciality: body.speciality }),
+        ...(body.email !== undefined && { email: body.email }),
+        ...(body.mobile_no !== undefined && { mobile_no: body.mobile_no }),
+        ...(body.status !== undefined && { status: Number(body.status) }),
+        updated_at: new Date(),
+      },
+    })
+    return jsonOk({ item, message: 'Doctor updated' })
+  }
+
+  if (section === 'landing-pages') {
+    const item = await prisma.doctor_landing_page_uid.update({
+      where: { id },
+      data: {
+        ...(body.doctor_name !== undefined && { doctor_name: body.doctor_name }),
+        ...(body.clinic_name !== undefined && { clinic_name: body.clinic_name }),
+        ...(body.speciality !== undefined && { speciality: body.speciality }),
+        ...(body.status !== undefined && { status: Number(body.status) }),
+        updated_at: new Date(),
+      },
+    })
+    return jsonOk({ item, message: 'Landing page record updated' })
+  }
+
+  return jsonErr(`PATCH not supported for ${section}`, 405)
+}
+
+export async function DELETE(
+  req: NextRequest,
+  { params }: { params: Promise<{ section: string }> }
+) {
+  const { error } = await requireApiAuth(['Admin', 'Division'])
+  if (error) return error
+  const { section } = await params
+  const id = Number(new URL(req.url).searchParams.get('id'))
+  if (!id) return jsonErr('id query parameter is required')
+
+  if (section === 'list') {
+    await prisma.doctors.update({ where: { id }, data: { deleted_at: new Date() } })
+  } else if (section === 'landing-pages') {
+    await prisma.doctor_landing_page_uid.update({ where: { id }, data: { deleted_at: new Date() } })
+  } else {
+    return jsonErr(`DELETE not supported for ${section}`, 405)
+  }
+  return jsonOk({ message: 'Record deleted' })
 }

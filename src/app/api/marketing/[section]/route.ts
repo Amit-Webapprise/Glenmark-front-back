@@ -25,12 +25,7 @@ export async function GET(
         ]
       }
       const [items, total, setups, divisions] = await Promise.all([
-        prisma.marketing_activity_assign.findMany({
-          where,
-          orderBy: { id: 'desc' },
-          skip,
-          take: limit,
-        }),
+        prisma.marketing_activity_assign.findMany({ where, orderBy: { id: 'desc' }, skip, take: limit }),
         prisma.marketing_activity_assign.count({ where }),
         prisma.marketing_activity_setup.findMany({
           where: { deleted_at: null },
@@ -55,18 +50,10 @@ export async function GET(
       })
     }
     case 'my-tasks': {
-      const where: Record<string, unknown> = {
-        deleted_at: null,
-        created_by: session.userId,
-      }
+      const where: Record<string, unknown> = { deleted_at: null, created_by: session.userId }
       if (divisionId > 0) where.division_id = divisionId
       const [items, total] = await Promise.all([
-        prisma.marketing_activity_assign.findMany({
-          where,
-          orderBy: { id: 'desc' },
-          skip,
-          take: limit,
-        }),
+        prisma.marketing_activity_assign.findMany({ where, orderBy: { id: 'desc' }, skip, take: limit }),
         prisma.marketing_activity_assign.count({ where }),
       ])
       return jsonOk({ items, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } })
@@ -76,26 +63,15 @@ export async function GET(
       if (divisionId > 0) where.division_id = divisionId
       if (search) where.activity_name = { contains: search }
       const [items, total] = await Promise.all([
-        prisma.marketing_activity_setup.findMany({
-          where,
-          orderBy: { id: 'desc' },
-          skip,
-          take: limit,
-        }),
+        prisma.marketing_activity_setup.findMany({ where, orderBy: { id: 'desc' }, skip, take: limit }),
         prisma.marketing_activity_setup.count({ where }),
       ])
       return jsonOk({ items, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } })
     }
     case 'categories': {
       const [categories, subCategories] = await Promise.all([
-        prisma.marketing_activity_categories.findMany({
-          where: { deleted_at: null },
-          orderBy: { id: 'desc' },
-        }),
-        prisma.marketing_activity_sub_categories.findMany({
-          where: { deleted_at: null },
-          orderBy: { id: 'desc' },
-        }),
+        prisma.marketing_activity_categories.findMany({ where: { deleted_at: null }, orderBy: { id: 'desc' } }),
+        prisma.marketing_activity_sub_categories.findMany({ where: { deleted_at: null }, orderBy: { id: 'desc' } }),
       ])
       return jsonOk({ categories, subCategories })
     }
@@ -109,26 +85,29 @@ export async function GET(
     }
     case 'oma-approval': {
       const [items, total] = await Promise.all([
-        prisma.import_oma_approval_log.findMany({
-          orderBy: { id: 'desc' },
-          skip,
-          take: limit,
-        }),
+        prisma.import_oma_approval_log.findMany({ orderBy: { id: 'desc' }, skip, take: limit }),
         prisma.import_oma_approval_log.count(),
       ])
       return jsonOk({ items, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } })
     }
     case 'analytics': {
       const whereDiv = divisionId > 0 ? { division_id: divisionId } : {}
-      const [byStatus, totalExpenses] = await Promise.all([
+      const [byStatus, expenseAgg] = await Promise.all([
         prisma.marketing_activity_assign.groupBy({
           by: ['activity_status'],
           where: { deleted_at: null, ...whereDiv },
           _count: { _all: true },
         }),
-        prisma.marketing_activity_assign_expenses.count(),
+        prisma.marketing_activity_assign_expenses.aggregate({
+          _count: { _all: true },
+          _sum: { expense_amount: true },
+        }),
       ])
-      return jsonOk({ byStatus, totalExpenses })
+      return jsonOk({
+        byStatus,
+        totalExpenses: expenseAgg._count._all,
+        totalExpenseAmount: Number(expenseAgg._sum.expense_amount || 0),
+      })
     }
     default:
       return jsonErr(`Unknown marketing section: ${section}`, 404)
@@ -159,6 +138,39 @@ export async function POST(
     return jsonOk({ item, message: 'Category created' }, 201)
   }
 
+  if (section === 'sub-categories') {
+    if (!body.sub_category_name || !body.category_id) {
+      return jsonErr('sub_category_name and category_id are required')
+    }
+    const impact = body.impact === 'High' || body.impact === 'Low' ? body.impact : 'Medium'
+    const item = await prisma.marketing_activity_sub_categories.create({
+      data: {
+        category_id: Number(body.category_id),
+        sub_category_name: String(body.sub_category_name).trim(),
+        impact,
+        status: 1,
+        created_at: new Date(),
+      },
+    })
+    return jsonOk({ item, message: 'Sub-category created' }, 201)
+  }
+
+  if (section === 'configurations') {
+    if (!body.month_id || !body.year) return jsonErr('month_id and year are required')
+    const item = await prisma.marketing_activity_configurations.create({
+      data: {
+        month_id: Number(body.month_id),
+        year: Number(body.year),
+        planning_start_date_time: new Date(body.planning_start_date_time || Date.now()),
+        planning_end_date_time: new Date(body.planning_end_date_time || Date.now()),
+        execution_date_time: new Date(body.execution_date_time || Date.now()),
+        status: 1,
+        created_at: new Date(),
+      },
+    })
+    return jsonOk({ item, message: 'Configuration created' }, 201)
+  }
+
   if (section === 'library') {
     if (!body.activity_name || !body.sub_category_id) {
       return jsonErr('activity_name and sub_category_id are required')
@@ -182,6 +194,19 @@ export async function POST(
   }
 
   if (section === 'activities') {
+    if (body.action === 'add-expense' && body.activity_assign_id) {
+      const exp = await prisma.marketing_activity_assign_expenses.create({
+        data: {
+          activity_assign_id: Number(body.activity_assign_id),
+          expense_amount: Number(body.expense_amount || 0),
+          remarks: body.remarks || null,
+          created_by: session.userId,
+          created_at: new Date(),
+        },
+      })
+      return jsonOk({ item: exp, message: 'Expense recorded' }, 201)
+    }
+
     if (!body.activity_setup_id) return jsonErr('activity_setup_id is required')
     const item = await prisma.marketing_activity_assign.create({
       data: {
@@ -201,4 +226,91 @@ export async function POST(
   }
 
   return jsonErr(`POST not supported for section: ${section}`, 405)
+}
+
+export async function PATCH(
+  req: NextRequest,
+  { params }: { params: Promise<{ section: string }> }
+) {
+  const { error, session } = await requireApiAuth(['Admin', 'Division', 'Field'])
+  if (error || !session) return error!
+
+  const { section } = await params
+  const body = await req.json()
+  const id = Number(body.id)
+  if (!id) return jsonErr('id is required')
+
+  if (section === 'activities') {
+    const item = await prisma.marketing_activity_assign.update({
+      where: { id },
+      data: {
+        ...(body.activity_status !== undefined && { activity_status: body.activity_status }),
+        ...(body.activity_remarks !== undefined && { activity_remarks: body.activity_remarks }),
+        ...(body.vRejectionReason !== undefined && { vRejectionReason: body.vRejectionReason }),
+        updated_at: new Date(),
+      },
+    })
+    await prisma.marketing_activity_assign_timeline
+      .create({
+        data: {
+          activity_assign_id: item.id,
+          user_id: session.userId,
+          user_name: session.empName,
+          user_role: session.role,
+          remarks: body.activity_remarks || `Status -> ${body.activity_status || 'updated'}`,
+          created_at: new Date(),
+        },
+      })
+      .catch(() => {})
+    return jsonOk({ item, message: 'Marketing activity updated' })
+  }
+
+  if (section === 'categories') {
+    const item = await prisma.marketing_activity_categories.update({
+      where: { id },
+      data: {
+        ...(body.category_name !== undefined && { category_name: String(body.category_name) }),
+        ...(body.status !== undefined && { status: Number(body.status) }),
+        updated_at: new Date(),
+      },
+    })
+    return jsonOk({ item, message: 'Category updated' })
+  }
+
+  if (section === 'library') {
+    const item = await prisma.marketing_activity_setup.update({
+      where: { id },
+      data: {
+        ...(body.status !== undefined && { status: Number(body.status) }),
+        ...(body.target_budget !== undefined && { target_budget: Number(body.target_budget) }),
+        updated_at: new Date(),
+      },
+    })
+    return jsonOk({ item, message: 'Activity setup updated' })
+  }
+
+  return jsonErr(`PATCH not supported for ${section}`, 405)
+}
+
+export async function DELETE(
+  req: NextRequest,
+  { params }: { params: Promise<{ section: string }> }
+) {
+  const { error } = await requireApiAuth(['Admin', 'Division'])
+  if (error) return error
+  const { section } = await params
+  const id = Number(new URL(req.url).searchParams.get('id'))
+  if (!id) return jsonErr('id query parameter is required')
+
+  const now = new Date()
+  if (section === 'activities') {
+    await prisma.marketing_activity_assign.update({ where: { id }, data: { deleted_at: now } })
+  } else if (section === 'categories') {
+    await prisma.marketing_activity_categories.update({ where: { id }, data: { deleted_at: now } })
+  } else if (section === 'library') {
+    await prisma.marketing_activity_setup.update({ where: { id }, data: { deleted_at: now } })
+  } else {
+    return jsonErr(`DELETE not supported for ${section}`, 405)
+  }
+  return jsonOk({ message: 'Record deleted' })
 }
