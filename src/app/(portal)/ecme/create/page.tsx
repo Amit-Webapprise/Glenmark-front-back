@@ -4,6 +4,7 @@ import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } fr
 import { useRouter, useSearchParams } from 'next/navigation'
 import toast from 'react-hot-toast'
 import { useAuth } from '@/components/AuthContext'
+import GlenmarkLoader from '@/components/GlenmarkLoader'
 import Select2Field from '@/components/Select2Field'
 import MultiSelectField from '@/components/webinar/MultiSelectField'
 import { WebinarDateInput, WebinarTimeInput } from '@/components/webinar/DateTimePickers'
@@ -185,6 +186,7 @@ function CreateWebinarWizard() {
   const templateValidatorRef = useRef<JQueryValidatorInstance | null>(null)
   const step1SubmittedRef = useRef(false)
   const step2SubmittedRef = useRef(false)
+  const step3SubmittedRef = useRef(false)
 
   const latestStateRef = useRef({
     selectedTypeId,
@@ -587,8 +589,13 @@ function CreateWebinarWizard() {
 
   // Re-validate controlled Step 1 fields once user attempts submission
   useEffect(() => {
-    if (step !== 1 || !step1SubmittedRef.current || !step1ValidatorRef.current || !step1FormRef.current) return
-    step1ValidatorRef.current.form()
+    if (step !== 1 || !step1SubmittedRef.current) return
+    const timer = setTimeout(() => {
+      if (step1ValidatorRef.current && step1FormRef.current) {
+        step1ValidatorRef.current.form()
+      }
+    }, 0)
+    return () => clearTimeout(timer)
   }, [
     step,
     meetingTypeId,
@@ -604,9 +611,25 @@ function CreateWebinarWizard() {
 
   // Re-validate controlled Step 2 fields once user attempts adding speaker
   useEffect(() => {
-    if (step !== 2 || !step2SubmittedRef.current || !step2ValidatorRef.current || !step2FormRef.current) return
-    step2ValidatorRef.current.form()
+    if (step !== 2 || !step2SubmittedRef.current) return
+    const timer = setTimeout(() => {
+      if (step2ValidatorRef.current && step2FormRef.current) {
+        step2ValidatorRef.current.form()
+      }
+    }, 0)
+    return () => clearTimeout(timer)
   }, [step, sbuSearch, speakerAlias, speakerName, speakerContact, speakerEmail, speakerPhoto, speakerQual, speakerSpec, speakerPaid])
+
+  // Re-validate Step 3 fields once user attempts submission
+  useEffect(() => {
+    if (step !== 3 || !step3SubmittedRef.current) return
+    const timer = setTimeout(() => {
+      if (templateValidatorRef.current && templateFormRef.current) {
+        templateValidatorRef.current.form()
+      }
+    }, 0)
+    return () => clearTimeout(timer)
+  }, [step, selectedTemplateId, designRequirements, designRefFile, designPreviewUrl])
 
   // Edit Speaker modal validator
   useEffect(() => {
@@ -686,40 +709,44 @@ function CreateWebinarWizard() {
     }
   }, [showComplianceModal])
 
-  const validateStep1 = (isDraft: boolean): string | null => {
-    if (!selectedTypeId) return 'Please select a webinar type.'
-    if (multipleDivisionsWarning) return 'Webinar can be created for only one division at a time.'
+  const validateStep1 = (isDraft: boolean): { ok: boolean; error?: string } => {
+    if (!selectedTypeId) return { ok: false, error: 'Please select a webinar type.' }
+    if (multipleDivisionsWarning) {
+      return { ok: false, error: 'Webinar can be created for only one division at a time.' }
+    }
     if (!isDraft) {
       step1SubmittedRef.current = true
       if (step1ValidatorRef.current && !step1ValidatorRef.current.form()) {
-        return 'Please fill all required fields correctly.'
+        return { ok: false }
       }
-      if (!meetingTypeId) return 'Please select Meeting Type.'
-      if (!meetingDate) return 'Please select Meeting Date.'
-      if (restrictedDates.includes(meetingDate)) return 'Selected meeting date is restricted.'
-      if (!meetingTime) return 'Please select Meeting Time.'
+      if (!meetingTypeId) return { ok: false, error: 'Please select Meeting Type.' }
+      if (!meetingDate) return { ok: false, error: 'Please select Meeting Date.' }
+      if (restrictedDates.includes(meetingDate)) {
+        return { ok: false, error: 'Selected meeting date is restricted.' }
+      }
+      if (!meetingTime) return { ok: false, error: 'Please select Meeting Time.' }
       const [h, m] = meetingTime.split(':').map(Number)
       const mins = h * 60 + m
       if (mins < 9 * 60 || mins >= 21 * 60) {
-        return 'Webinars can be scheduled only between 9:00 AM and 9:00 PM.'
+        return { ok: false, error: 'Webinars can be scheduled only between 9:00 AM and 9:00 PM.' }
       }
-      if (selectedBrandIds.length === 0) return 'Please select at least one Brand.'
-      if (!selectedTopicId) return 'Please select Topic.'
+      if (selectedBrandIds.length === 0) return { ok: false, error: 'Please select at least one Brand.' }
+      if (!selectedTopicId) return { ok: false, error: 'Please select Topic.' }
       if (selectedTopicId === 'add_new' && !newTopicName.trim()) {
-        return 'Please enter New Topic Name.'
+        return { ok: false, error: 'Please enter New Topic Name.' }
       }
-      if (selectedZones.length === 0) return 'Please select at least one Zone.'
-      if (selectedTerritories.length === 0) return 'Please select at least one Territory.'
+      if (selectedZones.length === 0) return { ok: false, error: 'Please select at least one Zone.' }
+      if (selectedTerritories.length === 0) return { ok: false, error: 'Please select at least one Territory.' }
     } else if (meetingDate && restrictedDates.includes(meetingDate)) {
-      return 'Selected meeting date is restricted.'
+      return { ok: false, error: 'Selected meeting date is restricted.' }
     }
-    return null
+    return { ok: true }
   }
 
   const saveStep1 = async (isDraft: boolean) => {
-    const err = validateStep1(isDraft)
-    if (err) {
-      toast.error(err)
+    const check = validateStep1(isDraft)
+    if (!check.ok) {
+      if (check.error) toast.error(check.error)
       return
     }
 
@@ -776,7 +803,6 @@ function CreateWebinarWizard() {
     if (!webinarId) return
     step2SubmittedRef.current = true
     if (step2ValidatorRef.current && !step2ValidatorRef.current.form()) {
-      toast.error('Please fill all required speaker fields correctly.')
       return
     }
     if (!sbuSearch.trim() || !speakerAlias || !speakerName.trim() || !speakerContact.trim() || !speakerEmail.trim() || !speakerQual.trim() || !speakerSpec.trim() || !speakerPaid) {
@@ -823,7 +849,6 @@ function CreateWebinarWizard() {
   const handleUpdateSpeaker = async () => {
     if (!editingSpeaker || !webinarId) return
     if (editSpeakerValidatorRef.current && !editSpeakerValidatorRef.current.form()) {
-      toast.error('Please fix the speaker validation errors.')
       return
     }
     setSaving(true)
@@ -889,7 +914,6 @@ function CreateWebinarWizard() {
   const saveComplianceAndProceed = async (e: React.FormEvent) => {
     e.preventDefault()
     if (complianceValidatorRef.current && !complianceValidatorRef.current.form()) {
-      toast.error('Please enter valid compliance code.')
       return
     }
     if (!complianceInput.trim() || !webinarId) {
@@ -1775,8 +1799,8 @@ function CreateWebinarWizard() {
                       className="btn btn-success"
                       disabled={saving}
                       onClick={() => {
+                        step3SubmittedRef.current = true
                         if (templateValidatorRef.current && !templateValidatorRef.current.form()) {
-                          toast.error('Please complete all required template fields.')
                           return
                         }
                         setShowConfirmModal(true)
@@ -1857,7 +1881,6 @@ function CreateWebinarWizard() {
                   className="btn btn-primary"
                   onClick={() => {
                     if (!selectedTypeId) {
-                      toast.error('Please select a webinar type.')
                       setTypeError('Please select a webinar type.')
                       return
                     }
@@ -2112,8 +2135,8 @@ export default function CreateWebinarPage() {
   return (
     <Suspense
       fallback={
-        <div className="rs_white_shadow text-center py-5">
-          <div className="spinner-border text-danger" role="status" />
+        <div className="rs_white_shadow py-5">
+          <GlenmarkLoader size="lg" />
         </div>
       }
     >

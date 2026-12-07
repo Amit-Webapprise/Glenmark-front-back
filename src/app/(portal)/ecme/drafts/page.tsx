@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useAuth } from '@/components/AuthContext'
+import GlenmarkLoader from '@/components/GlenmarkLoader'
 
 interface DraftWebinarRow {
   id: number
@@ -229,7 +230,7 @@ export default function DraftWebinarsPage() {
                     {loading ? (
                       <tr>
                         <td colSpan={9} className="dataTables_empty text-center py-4">
-                          Processing...
+                          <GlenmarkLoader size="sm" label="Loading drafts..." className="py-1" />
                         </td>
                       </tr>
                     ) : rows.length === 0 ? (

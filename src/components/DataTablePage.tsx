@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react'
 import { useAuth } from '@/components/AuthContext'
+import GlenmarkLoader from '@/components/GlenmarkLoader'
 
 export interface ColumnDef<T> {
   key: string
@@ -171,8 +172,7 @@ export default function DataTablePage<T extends Record<string, unknown>>({
               {loading ? (
                 <tr>
                   <td colSpan={columns.length} className="text-center py-4 text-muted">
-                    <span className="spinner-border spinner-border-sm me-2"></span>
-                    Loading...
+                    <GlenmarkLoader size="sm" label="Loading..." className="py-1" />
                   </td>
                 </tr>
               ) : rows.length === 0 ? (

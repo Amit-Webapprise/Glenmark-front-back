@@ -52,24 +52,29 @@ export default function AttendeeWebinarPage() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (validatorRef.current && !validatorRef.current.form()) {
-      toast.error('Please enter valid registration details.')
       return
     }
     setError('')
-    const res = await fetch(`/api/public/webinar/${webinarId}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(form),
-    })
-    const d = await res.json()
-    if (!res.ok || d.status !== 1) {
-      const msg = d.message || 'Registration failed'
+    try {
+      const res = await fetch(`/api/public/webinar/${webinarId}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(form),
+      })
+      const d = await res.json()
+      if (!res.ok || d.status !== 1) {
+        const msg = d.message || 'Registration failed'
+        setError(msg)
+        toast.error(msg)
+        return
+      }
+      toast.success('Registration successful!')
+      setRegistered(true)
+    } catch {
+      const msg = 'Registration failed'
       setError(msg)
       toast.error(msg)
-      return
     }
-    toast.success('Registration successful!')
-    setRegistered(true)
   }
 
   return (

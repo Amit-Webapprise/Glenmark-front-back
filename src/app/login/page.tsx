@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import toast from 'react-hot-toast'
 import { useAuth } from '@/components/AuthContext'
+import GlenmarkLoader from '@/components/GlenmarkLoader'
 
 function LoginForm() {
   const [showPassword, setShowPassword] = useState(false)
@@ -143,7 +144,13 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={<div className="p-5 text-center">Loading...</div>}>
+    <Suspense
+      fallback={
+        <div className="min-vh-100 d-flex align-items-center justify-content-center">
+          <GlenmarkLoader size="lg" />
+        </div>
+      }
+    >
       <LoginForm />
     </Suspense>
   )

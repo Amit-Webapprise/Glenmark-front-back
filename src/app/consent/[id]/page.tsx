@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import { useParams } from 'next/navigation'
+import GlenmarkLoader from '@/components/GlenmarkLoader'
 
 export default function PublicConsentPage() {
   const { id } = useParams<{ id: string }>()
@@ -63,7 +64,7 @@ export default function PublicConsentPage() {
           </p>
 
           {loading ? (
-            <div className="text-center py-4 text-muted small">Loading consent details...</div>
+            <GlenmarkLoader size="sm" label="Loading consent details..." className="py-4" />
           ) : error ? (
             <div className="alert alert-danger text-center small mb-0">{error}</div>
           ) : submitted ? (

@@ -14,9 +14,11 @@ export default function WebinarTopicsPage() {
   const [reload, setReload] = useState(0)
   const formRef = useRef<HTMLFormElement>(null)
   const validatorRef = useRef<JQueryValidatorInstance | null>(null)
+  const submittedRef = useRef(false)
 
   useEffect(() => {
     if (!showAdd) {
+      submittedRef.current = false
       try {
         validatorRef.current?.destroy()
       } catch {
@@ -60,25 +62,40 @@ export default function WebinarTopicsPage() {
       })
   }, [])
 
+  useEffect(() => {
+    if (!showAdd || !submittedRef.current) return
+    const timer = setTimeout(() => {
+      if (validatorRef.current && formRef.current) {
+        validatorRef.current.form()
+      }
+    }, 0)
+    return () => clearTimeout(timer)
+  }, [showAdd, topicName, brandId])
+
   const saveTopic = async (e: React.FormEvent) => {
     e.preventDefault()
+    submittedRef.current = true
     if (validatorRef.current && !validatorRef.current.form()) {
-      toast.error('Please fill all required topic fields.')
       return
     }
-    const res = await fetch('/api/ecme/topics', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ webinar_topic_name: topicName, brand_id: brandId }),
-    })
-    const d = await res.json().catch(() => ({}))
-    if (res.ok && d.status !== 0) {
-      setTopicName('')
-      setShowAdd(false)
-      setReload((n) => n + 1)
-      toast.success(d.message || 'Topic added successfully!')
-    } else {
-      toast.error(d.message || 'Failed to add topic')
+    try {
+      const res = await fetch('/api/ecme/topics', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ webinar_topic_name: topicName, brand_id: brandId }),
+      })
+      const d = await res.json().catch(() => ({}))
+      if (res.ok && d.status !== 0) {
+        submittedRef.current = false
+        setTopicName('')
+        setShowAdd(false)
+        setReload((n) => n + 1)
+        toast.success(d.message || 'Topic added successfully!')
+      } else {
+        toast.error(d.message || 'Failed to add topic')
+      }
+    } catch {
+      toast.error('Failed to add topic')
     }
   }
 

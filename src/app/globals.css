@@ -1654,3 +1654,687 @@ label.error {
 textarea.form-control.error {
   border-color: #ed1c24 !important;
 }
+
+/* ============================================================
+   Laravel Webinar Management Parity Styles
+   ============================================================ */
+
+.rs_tabing {
+  padding: 20px 0 0 0;
+}
+
+.rs_tabing_detiles {
+  padding: 8px 0 0 0;
+}
+
+.new_rs_tab_row {
+  background: #fff;
+  border-radius: 0 8px 8px 8px;
+  padding: 10px 10px;
+  border: 1px solid #e5e7eb;
+}
+
+.new_rs_tab_row.rs_tabing_detiles .tab-content {
+  padding: 15px 0 0 0;
+  border: 0;
+}
+
+.rs_new_tab_design .tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.rs_new_tab_design .tabs li a,
+.rs_new_tab_design .tabs li button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #252b3b !important;
+  text-decoration: none;
+  background: #f8f9fa;
+  border: 1px solid #e5e7eb;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.rs_new_tab_design .tabs li a:hover,
+.rs_new_tab_design .tabs li button:hover {
+  background: #f1f3f5;
+  color: #000 !important;
+}
+
+.rs_new_tab_design .tabs li.current a,
+.rs_new_tab_design .tabs li.current button {
+  background: #ed1c24;
+  color: #ffffff !important;
+  border-color: #ed1c24;
+  font-weight: 600;
+}
+
+.rs_new_tab_design .tabs li.current a i {
+  color: #ffffff !important;
+}
+
+.rs_new_tab_design .tabs li .badge {
+  background: #ffffff;
+  color: #333333;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 50px;
+  padding: 3px 7px;
+  border: 1px solid #e5e7eb;
+}
+
+.rs_new_tab_design .tabs li.current .badge {
+  background: rgba(255, 255, 255, 0.95);
+  color: #ed1c24;
+  border-color: transparent;
+}
+
+/* Filter Popover */
+.filter_click {
+  position: relative;
+}
+
+.fixed_view_filter {
+  position: absolute;
+  top: -10px;
+  right: -8px;
+  background: #000000;
+  width: 20px;
+  height: 20px;
+  border-radius: 50px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.filter_view {
+  background: #ffffff;
+  box-shadow: 0px 8px 24px rgba(0, 0, 0, 0.14);
+  border-radius: 8px;
+  width: 100%;
+  min-width: 360px;
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 1050;
+  border: 1px solid #eaebed;
+  overflow: visible !important;
+}
+
+.filter_box {
+  overflow: visible !important;
+}
+
+.flter_br {
+  padding: 10px 15px;
+  border-bottom: 1px solid #eaebed;
+  margin-bottom: 10px;
+  color: #000000;
+  font-weight: 500;
+}
+
+.close_fliter {
+  color: #ffffff !important;
+  background: #00a03e;
+  padding: 2px 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 50px;
+  font-size: 12px;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.btn-outline-primary {
+  border-color: #333333;
+  color: #333333;
+}
+
+.btn-outline-primary svg {
+  fill: #333333;
+}
+
+.btn-outline-primary:hover,
+.btn-outline-primary.show {
+  background-color: #333333;
+  border-color: #333333;
+  color: #ffffff !important;
+}
+
+.btn-outline-primary:hover svg,
+.btn-outline-primary.show svg {
+  fill: #ffffff !important;
+}
+
+/* Schedule Calendar Widget */
+.rs_avti_date {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.rs_avti_date .left_rs {
+  background: #ffffff;
+  border: 1px solid #f7d4d6;
+  border-radius: 6px;
+  height: 70px;
+  width: 90px;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  justify-content: center;
+  color: #ed1d24;
+  font-size: 14px;
+  position: relative;
+}
+
+.rs_avti_date .left_rs:before,
+.rs_avti_date .left_rs:after {
+  position: absolute;
+  content: '';
+  width: 3px;
+  height: 11px;
+  background: #ed1d24;
+  top: -5px;
+  left: 10px;
+}
+
+.rs_avti_date .left_rs:after {
+  left: inherit;
+  right: 11px;
+}
+
+.rs_avti_date .right_rs {
+  width: calc(100% - 100px);
+  padding-left: 15px;
+}
+
+.rs_avti_date .right_rs p {
+  margin: 0;
+  font-weight: 500;
+}
+
+.rs_avti_date .right_rs h5 {
+  font-size: 14px;
+  font-weight: 600;
+  color: #000000;
+}
+
+.rs_avti_date .right_rs .Webinamr_title {
+  max-width: 250px;
+  width: 100%;
+  display: flex;
+  font-size: 14px;
+  font-weight: 600;
+  color: #000000;
+}
+
+/* Webinar Details Badges & Speciality */
+.rs_badge_group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+
+.rs_badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 10px;
+  font-weight: 500;
+  padding: 2px 7px;
+  border-radius: 50px;
+  border: 1px solid transparent;
+  white-space: nowrap;
+  line-height: 1.4;
+}
+
+.rs_badge_isp {
+  background: #fdf2f2;
+  color: #b42318;
+  border-color: #fecdca;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.rs_badge_type {
+  background: #f1f5ff;
+  color: #3538cd;
+  border-color: #c7d7fe;
+}
+
+.rs_badge_brand {
+  background: #f9fafb;
+  color: #000000;
+  border-color: #e4e7ec;
+}
+
+.rs_more {
+  margin-left: 6px;
+  padding: 2px 7px;
+  font-size: 10px;
+  border-radius: 20px;
+  background: #101828;
+  color: #ffffff;
+  text-decoration: none;
+  transition: 0.2s;
+  border: 0;
+  cursor: pointer;
+}
+
+.rs_more:hover {
+  background: #ed1d24;
+  color: #ffffff;
+}
+
+.text-speciality {
+  color: #6f42c1 !important;
+}
+
+.bg-speciality-subtle {
+  background-color: #eee5fb !important;
+}
+
+.border-speciality-subtle {
+  border-color: #d9c8f2 !important;
+}
+
+/* Status Pills */
+.timer.new_pending,
+.new_inprocess,
+.complted_rs,
+.new_pendings,
+.new_rejected,
+.new_cancelled,
+.new_in_queue {
+  font-size: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  white-space: nowrap;
+  padding: 3px 8px;
+  border-radius: 50px;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.timer.new_pending {
+  background: #f49b06;
+}
+
+.new_inprocess {
+  background: #2563eb;
+}
+
+.complted_rs {
+  background: #16a34a;
+}
+
+.new_pendings {
+  background: #e00911;
+}
+
+.new_rejected {
+  background: #f2575d;
+}
+
+.new_cancelled {
+  background: #9ca3af;
+}
+
+.timer.new_pending i,
+.complted_rs i,
+.new_inprocess i,
+.new_pendings i,
+.new_rejected i {
+  font-size: 10px;
+  margin-right: 4px;
+}
+
+/* Action Links Pills Column */
+.new_br_red_btn {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  max-width: 260px;
+}
+
+.new_br_red_btn .btn-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: 30px;
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.new_br_red_btn .btn-pill.attendee {
+  background: #eef2ff;
+  color: #4f46e5;
+  border-color: #dbe1ff;
+}
+
+.new_br_red_btn .btn-pill.speaker {
+  background: #f3e8ff;
+  color: #9333ea;
+  border-color: #e9d5ff;
+}
+
+.new_br_red_btn .btn-pill.moderator {
+  background: #fff7e6;
+  color: #d97706;
+  border-color: #fde68a;
+}
+
+.new_br_red_btn .btn-pill.files {
+  background: #f9fafb;
+  color: #374151;
+  border-color: #e5e7eb;
+}
+
+.new_br_red_btn .btn-pill:hover {
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);
+}
+
+/* Upload Boxes in Modals */
+.rs__new_upload_img {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.rs__new_upload_img .left {
+  width: calc(100% - 60px);
+  position: relative;
+}
+
+.rs__new_upload_img span {
+  width: 100%;
+  display: block;
+  text-align: center;
+  background: rgb(51 51 51 / 10%);
+  padding: 5px 0;
+  border-radius: 8px;
+  color: #333333;
+  border: 1px dashed #333333;
+  font-size: 13px;
+  cursor: pointer;
+  font-weight: 600;
+  height: 35px;
+  line-height: 23px;
+}
+
+.rs__new_upload_img input {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.rs__new_upload_img .right {
+  width: 50px;
+}
+
+.rs__new_upload_img .right img {
+  width: 100%;
+  border: 1px solid #a1a1a1;
+  padding: 3px;
+  border-radius: 7px;
+  height: 35px;
+  object-fit: contain;
+}
+
+.rs_upload_img {
+  border: 1px dashed #aaabae;
+  border-radius: 10px;
+  text-align: center;
+  padding: 28px 16px;
+  background: #f4f4f4;
+  box-shadow: inset 0 0 0px 6px #ffffff;
+  position: relative;
+}
+
+.rs_upload_img img {
+  width: 50px;
+  margin: 0 auto;
+}
+
+.upload__check {
+  margin: 0;
+  padding: 10px 0;
+  color: green;
+  font-size: 14px;
+  text-align: center;
+}
+
+/* Timeline Modal */
+.react-timeline {
+  position: relative;
+  margin: 1rem 0;
+  padding-left: 2rem;
+}
+
+.react-timeline::before {
+  content: '';
+  position: absolute;
+  top: 8px;
+  bottom: 0;
+  left: 7px;
+  width: 1px;
+  background-color: #e4e4e7;
+}
+
+.react-timeline-item {
+  position: relative;
+  padding-bottom: 1.5rem;
+}
+
+.react-timeline-item:last-child {
+  padding-bottom: 0;
+}
+
+.react-timeline-item:last-child::before {
+  display: none;
+}
+
+.react-timeline-icon {
+  position: absolute;
+  left: -2rem;
+  top: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background-color: #ffffff;
+  border: 2px solid #e4e4e7;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10;
+}
+
+.react-status-success .react-timeline-icon {
+  border-color: #10b981;
+  color: #10b981;
+}
+
+.react-status-primary .react-timeline-icon {
+  border-color: #3b82f6;
+  color: #3b82f6;
+}
+
+.react-status-danger .react-timeline-icon {
+  border-color: #ef4444;
+  color: #ef4444;
+}
+
+.react-status-warning .react-timeline-icon {
+  border-color: #f59e0b;
+  color: #f59e0b;
+}
+
+.react-status-info .react-timeline-icon {
+  border-color: #6366f1;
+  color: #6366f1;
+}
+
+.react-timeline-content {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.react-timeline-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.react-timeline-title {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #09090b;
+  margin: 0;
+}
+
+.react-timeline-time {
+  font-size: 0.75rem;
+  color: #71717a;
+  white-space: nowrap;
+}
+
+.react-timeline-body {
+  font-size: 0.875rem;
+  color: #52525b;
+  margin-top: 0.25rem;
+}
+
+.react-timeline-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.react-timeline-badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 9999px;
+  border: 1px solid #e4e4e7;
+  padding: 0.125rem 0.625rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: #3f3f46;
+}
+
+/* Content Upload Progress & Cards */
+.tab_rs_view_row {
+  display: flex;
+  gap: 12px;
+  border-bottom: 2px solid #eee;
+  margin-bottom: 20px;
+}
+
+.rs_tab-link {
+  position: relative;
+  padding: 10px 18px;
+  text-decoration: none;
+  color: #555;
+  font-weight: 500;
+  border-radius: 8px 8px 0 0;
+  transition: all 0.2s ease;
+  border: 1px solid #ffffff;
+  background: transparent;
+  cursor: pointer;
+}
+
+.rs_tab-link:hover {
+  color: #ed1c24;
+  background: #fdebeb;
+}
+
+.rs_tab-link.active {
+  background: #ed1c24;
+  border: 1px solid #ed1c24;
+  border-bottom: none;
+  color: #ffffff;
+}
+
+.doctor-list-card.rs_new_p.rs_new_p_view {
+  background: #ffffff;
+  border: 1px solid #d6d6d6;
+  margin: 0 0 8px;
+  padding: 10px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: relative;
+  cursor: pointer;
+}
+
+.doctor-list-card.rs_new_p.rs_new_p_view.active {
+  border: 1px solid #10b981;
+  background: #f0fdf4;
+}
+
+.doctor-list-card.rs_new_p.rs_new_p_view .dr__icon {
+  background: #ffffff;
+  border: 1px solid #d6d6d6;
+  border-radius: 10px;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.doctor-list-card.rs_new_p.rs_new_p_view .dr_name_row {
+  width: calc(100% - 85px);
+  padding: 0 12px;
+}
+
+.doctor-list-card .spe_doctor i {
+  width: 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50px;
+  font-size: 11px;
+  color: #ffffff;
+  background: #c3c3c5;
+}
+
+.doctor-list-card.active .spe_doctor i {
+  background: #10b981;
+}
+

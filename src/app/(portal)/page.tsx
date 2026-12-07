@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useAuth } from '@/components/AuthContext'
 import DateRangePickerField from '@/components/DateRangePickerField'
+import GlenmarkLoader from '@/components/GlenmarkLoader'
 import Select2Field from '@/components/Select2Field'
 
 interface PieSlice {
@@ -564,10 +565,7 @@ export default function DashboardPage() {
   if (authLoading || (!data && loading)) {
     return (
       <div className="rs_white_shadow">
-        <div className="text-center py-5">
-          <div className="spinner-border text-danger" role="status" />
-          <div className="mt-2 text-muted small">Loading dashboard...</div>
-        </div>
+        <GlenmarkLoader size="lg" label="Loading dashboard..." className="py-5" />
       </div>
     )
   }
@@ -1349,7 +1347,7 @@ export default function DashboardPage() {
             {activeTab === 'meta' && (
               <div className="pt-2">
                 {!data?.metaLiveTab ? (
-                  <div className="text-center py-4 text-muted">Loading Meta Live analytics...</div>
+                  <GlenmarkLoader size="md" label="Loading Meta Live analytics..." className="py-4" />
                 ) : (
                   <>
                     <div className="row g-3">
@@ -1488,7 +1486,7 @@ export default function DashboardPage() {
             {activeTab === 'webinar' && (
               <div className="pt-2">
                 {!data?.webinarTab ? (
-                  <div className="text-center py-4 text-muted">Loading Webinar analytics...</div>
+                  <GlenmarkLoader size="md" label="Loading Webinar analytics..." className="py-4" />
                 ) : (
                   <>
                     <div className="row g-3">
@@ -1648,7 +1646,7 @@ export default function DashboardPage() {
             {activeTab === 'poster' && (
               <div className="pt-2">
                 {!data?.posterTab ? (
-                  <div className="text-center py-4 text-muted">Loading Poster Activity...</div>
+                  <GlenmarkLoader size="md" label="Loading Poster Activity..." className="py-4" />
                 ) : (
                   <div className="row g-3">
                     <div className="col-md-3 col-sm-6">
@@ -1696,7 +1694,7 @@ export default function DashboardPage() {
             {activeTab === 'whatsapp' && (
               <div className="pt-2">
                 {!data?.wpTab ? (
-                  <div className="text-center py-4 text-muted">Loading WhatsApp Campaign data...</div>
+                  <GlenmarkLoader size="md" label="Loading WhatsApp Campaign data..." className="py-4" />
                 ) : (
                   <>
                     <div className="row g-3">
@@ -1743,7 +1741,7 @@ export default function DashboardPage() {
             {activeTab === 'mail' && (
               <div className="pt-2">
                 {!data?.mailTab ? (
-                  <div className="text-center py-4 text-muted">Loading Mail Campaign data...</div>
+                  <GlenmarkLoader size="md" label="Loading Mail Campaign data..." className="py-4" />
                 ) : (
                   <>
                     <div className="row g-3">

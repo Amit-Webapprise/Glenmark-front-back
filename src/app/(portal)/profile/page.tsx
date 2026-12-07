@@ -37,22 +37,26 @@ export default function ProfilePage() {
   const updatePassword = async (e: React.FormEvent) => {
     e.preventDefault()
     if (validatorRef.current && !validatorRef.current.form()) {
-      toast.error('Please enter valid passwords.')
       return
     }
-    const res = await fetch('/api/auth/change-password', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ currentPassword, newPassword }),
-    })
-    const data = await res.json()
-    if (!res.ok || data.status !== 1) {
-      toast.error(data.message || 'Failed to update password')
-      return
+    try {
+      const res = await fetch('/api/auth/change-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ currentPassword, newPassword }),
+      })
+      const data = await res.json()
+      if (!res.ok || data.status !== 1) {
+        toast.error(data.message || 'Failed to update password')
+        return
+      }
+      toast.success(data.message || 'Password updated successfully!')
+      setCurrentPassword('')
+      setNewPassword('')
+      validatorRef.current?.resetForm()
+    } catch {
+      toast.error('Failed to update password')
     }
-    toast.success(data.message || 'Password updated successfully!')
-    setCurrentPassword('')
-    setNewPassword('')
   }
 
   return (

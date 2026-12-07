@@ -5,6 +5,7 @@ import Link from 'next/link'
 import toast from 'react-hot-toast'
 import { useParams } from 'next/navigation'
 import { StatusBadge } from '@/components/DataTablePage'
+import GlenmarkLoader from '@/components/GlenmarkLoader'
 import Select2Field from '@/components/Select2Field'
 
 interface WebinarDetailResponse {
@@ -64,8 +65,8 @@ export default function WebinarDetailPage() {
 
   if (loading) {
     return (
-      <div className="p-5 text-center text-muted">
-        <span className="spinner-border spinner-border-sm me-2"></span>Loading webinar details...
+      <div className="p-5">
+        <GlenmarkLoader size="md" label="Loading webinar details..." />
       </div>
     )
   }

@@ -16,6 +16,7 @@ export default function QmsChatPage() {
   const [description, setDescription] = useState('')
   const formRef = useRef<HTMLFormElement>(null)
   const validatorRef = useRef<JQueryValidatorInstance | null>(null)
+  const submittedRef = useRef(false)
 
   useEffect(() => {
     let cancelled = false
@@ -62,34 +63,50 @@ export default function QmsChatPage() {
     load()
   }, [])
 
+  useEffect(() => {
+    if (!submittedRef.current) return
+    const timer = setTimeout(() => {
+      if (validatorRef.current && formRef.current) {
+        validatorRef.current.form()
+      }
+    }, 0)
+    return () => clearTimeout(timer)
+  }, [typeId, categoryId, title, description])
+
   const submitQuery = async (e: React.FormEvent) => {
     e.preventDefault()
+    submittedRef.current = true
     if (validatorRef.current && !validatorRef.current.form()) {
-      toast.error('Please complete required query fields.')
       return
     }
-    if (!categoryId) {
+    if (!validatorRef.current && !categoryId) {
       toast.error('Please select a category.')
       return
     }
-    const res = await fetch('/api/qms/chat', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        qms_type_id: typeId || undefined,
-        qms_category_id: categoryId,
-        qms_other_title: title,
-        qms_other_description: description,
-      }),
-    })
-    const d = await res.json()
-    if (res.ok && d.status === 1) {
-      setTitle('')
-      setDescription('')
-      toast.success(`Ticket ${d.item.query_ticket_id} submitted successfully.`)
-      load()
-    } else {
-      toast.error(d.message || 'Failed to submit query')
+    try {
+      const res = await fetch('/api/qms/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          qms_type_id: typeId || undefined,
+          qms_category_id: categoryId,
+          qms_other_title: title,
+          qms_other_description: description,
+        }),
+      })
+      const d = await res.json()
+      if (res.ok && d.status === 1) {
+        submittedRef.current = false
+        setTitle('')
+        setDescription('')
+        validatorRef.current?.resetForm()
+        toast.success(`Ticket ${d.item.query_ticket_id} submitted successfully.`)
+        load()
+      } else {
+        toast.error(d.message || 'Failed to submit query')
+      }
+    } catch {
+      toast.error('Failed to submit query')
     }
   }
 

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import { StatusBadge } from '@/components/DataTablePage'
+import GlenmarkLoader from '@/components/GlenmarkLoader'
 
 interface JobRow {
   name: string
@@ -148,7 +149,7 @@ export default function SchedulerJobsPage() {
               {loading ? (
                 <tr>
                   <td colSpan={6} className="text-center py-4 text-muted">
-                    Loading jobs...
+                    <GlenmarkLoader size="sm" label="Loading jobs..." className="py-1" />
                   </td>
                 </tr>
               ) : (
