@@ -1909,9 +1909,10 @@ function CreateWebinarWizard() {
                 <button
                   type="button"
                   className="btn-close"
+                  aria-label="Close"
                   onClick={() => setEditingSpeaker(null)}
                 >
-                  <i className="fa-solid fa-xmark"></i>
+                  <i className="fa-solid fa-xmark" aria-hidden="true"></i>
                 </button>
               </div>
               <div className="modal-body">
@@ -2043,9 +2044,10 @@ function CreateWebinarWizard() {
                   <button
                     type="button"
                     className="btn-close"
+                    aria-label="Close"
                     onClick={() => setShowComplianceModal(false)}
                   >
-                    <i className="fa-solid fa-xmark"></i>
+                    <i className="fa-solid fa-xmark" aria-hidden="true"></i>
                   </button>
                 </div>
                 <div className="modal-body">
@@ -2097,9 +2099,10 @@ function CreateWebinarWizard() {
                 <button
                   type="button"
                   className="btn-close"
+                  aria-label="Close"
                   onClick={() => setShowConfirmModal(false)}
                 >
-                  <i className="fa-solid fa-xmark"></i>
+                  <i className="fa-solid fa-xmark" aria-hidden="true"></i>
                 </button>
               </div>
               <div className="modal-body text-center py-4">

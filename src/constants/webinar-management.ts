@@ -26,6 +26,7 @@ export const WEBINAR_MANAGEMENT_TABS: WebinarTabDefinition[] = [
     key: 'all',
     label: 'All',
     iconClass: 'fa-solid fa-list',
+    iconColor: '#ed1c24',
     isVisible: () => true,
   },
   {
@@ -46,12 +47,14 @@ export const WEBINAR_MANAGEMENT_TABS: WebinarTabDefinition[] = [
     key: 'under_process',
     label: 'Under Process',
     iconClass: 'fa-solid fa-hourglass-half',
+    iconColor: '#f49b06',
     isVisible: () => true,
   },
   {
     key: 'schedule',
     label: 'Scheduled',
     iconClass: 'fa-solid fa-calendar-days',
+    iconColor: '#2196f3',
     isVisible: () => true,
   },
   {
@@ -72,18 +75,21 @@ export const WEBINAR_MANAGEMENT_TABS: WebinarTabDefinition[] = [
     key: 'completed',
     label: 'Completed',
     iconClass: 'fa-solid fa-circle-check',
+    iconColor: '#00a336',
     isVisible: () => true,
   },
   {
     key: 'noshow',
     label: 'No Show',
     iconClass: 'fa-solid fa-shop-slash',
+    iconColor: '#333333',
     isVisible: () => true,
   },
   {
     key: 'cancelled',
     label: 'Cancelled',
     iconClass: 'fa-solid fa-circle-xmark',
+    iconColor: '#ed1c24',
     isVisible: () => true,
   },
 ]
@@ -94,62 +100,55 @@ export const VALID_WEBINAR_TABS = new Set<WebinarTabKey>(
 
 export interface StatusBadgeAppearance {
   className: string
-  iconClass: string
+  iconClass?: string
   label: string
+  color?: string
   background?: string
 }
 
 export const WEBINAR_STATUS_BADGE_CONFIG: Record<string, StatusBadgeAppearance> = {
   ReportPending: {
     className: 'timer new_pending',
-    iconClass: 'fa-solid fa-file-circle-exclamation',
     label: 'Report Pending',
-    background: '#ea580c',
   },
   ApprovalPending: {
     className: 'timer new_pending',
-    iconClass: 'fa-regular fa-clock',
-    label: 'Pending Approval',
+    label: 'Pending For Approval',
+    color: '#4f9901',
+    background: 'rgb(79 153 1 / 10%)',
   },
   UnderDesign: {
-    className: 'new_inprocess',
-    iconClass: 'fa-solid fa-compass-drafting',
+    className: 'timer new_pending',
     label: 'Under Design',
-    background: '#4f46e5',
   },
   UnderProcess: {
     className: 'timer new_pending',
-    iconClass: 'fa-solid fa-hourglass-half',
-    label: 'Under Process',
+    label: 'Webinar Under Process',
   },
   Scheduled: {
-    className: 'new_inprocess',
-    iconClass: 'fa-solid fa-calendar-check',
+    className: 'timer new_pending',
     label: 'Scheduled',
+    color: '#4285f4',
+    background: 'rgb(66 133 244 / 20%)',
   },
   Live: {
-    className: 'new_pendings',
-    iconClass: 'fa-solid fa-circle fa-beat',
+    className: 'timer new_pendings',
     label: 'Live',
   },
   Completed: {
     className: 'complted_rs',
-    iconClass: 'fa-regular fa-circle-check',
     label: 'Completed',
   },
   NoShow: {
-    className: 'new_cancelled',
-    iconClass: 'fa-solid fa-shop-slash',
+    className: 'new_inprocess',
     label: 'No Show',
   },
   Cancelled: {
     className: 'new_rejected',
-    iconClass: 'fa-solid fa-ban',
     label: 'Cancelled',
   },
   Rejected: {
     className: 'new_rejected',
-    iconClass: 'fa-solid fa-xmark',
     label: 'Rejected',
   },
 }

@@ -25,6 +25,17 @@ export interface PostActionContext {
 export type GetActionHandler = (req: NextRequest, session: AuthSession) => Promise<Response>
 export type PostActionHandler = (ctx: PostActionContext) => Promise<Response>
 
+async function canPerformSupportAction(
+  session: AuthSession,
+  permissionName: string
+): Promise<boolean> {
+  return (
+    session.role === 'Support' ||
+    session.role === 'Admin' ||
+    (await hasUserPermission(session, permissionName))
+  )
+}
+
 async function getFsoDetails(req: NextRequest): Promise<Response> {
   const userId = Number(req.nextUrl.searchParams.get('userId'))
   if (!userId) return jsonErr('Missing userId')
@@ -369,6 +380,9 @@ export const POST_ACTION_HANDLERS: Record<string, PostActionHandler> = {
   },
 
   async 'update-link'({ req, webinar, wd, fields, session }) {
+    if (!(await canPerformSupportAction(session, 'support_webinar_under_proccess_add'))) {
+      return jsonErr('Permission denied', 403)
+    }
     const upcomingVideo = String(fields.upcoming_video || '').trim()
     const zoomOwnerName = String(fields.zoom_owner_name || '').trim()
     const zoomMeetLink = String(fields.zoom_meet_link || '').trim()
@@ -410,6 +424,9 @@ export const POST_ACTION_HANDLERS: Record<string, PostActionHandler> = {
   },
 
   async 'go-live'({ webinar, fields, session }) {
+    if (!(await canPerformSupportAction(session, 'support_webinar_live_add'))) {
+      return jsonErr('Permission denied', 403)
+    }
     const nextStatus = String(fields.webinar_step_status || 'Live')
     const channelId = fields.channel_id ? Number(fields.channel_id) : null
     const liveVideoLink = String(fields.live_video_link || '').trim()
@@ -448,6 +465,9 @@ export const POST_ACTION_HANDLERS: Record<string, PostActionHandler> = {
   },
 
   async 'update-status'({ webinar, wd, fields, files, session }) {
+    if (!(await canPerformSupportAction(session, 'support_webinar_live_add'))) {
+      return jsonErr('Permission denied', 403)
+    }
     const nextStatus = String(fields.webinar_step_status || '')
     if (!['Completed', 'Cancelled', 'NoShow'].includes(nextStatus)) {
       return jsonErr('Invalid status selection')
@@ -506,6 +526,9 @@ export const POST_ACTION_HANDLERS: Record<string, PostActionHandler> = {
   },
 
   async 'upload-report'({ webinar, wd, fields, files, session }) {
+    if (!(await canPerformSupportAction(session, 'support_webinar_completed_add_report'))) {
+      return jsonErr('Permission denied', 403)
+    }
     const nextData: Record<string, unknown> = { ...wd }
     const finalComment = String(fields.final_report_comment || '').trim() || null
 
@@ -554,6 +577,9 @@ export const POST_ACTION_HANDLERS: Record<string, PostActionHandler> = {
   },
 
   async 'update-design'({ webinar, wd, fields, files, session }) {
+    if (!(await canPerformSupportAction(session, 'support_webinar_under_design_add'))) {
+      return jsonErr('Permission denied', 403)
+    }
     const nextData: Record<string, unknown> = { ...wd }
     const desc = String(fields.design_description || '').trim()
     if (desc) nextData.design_description = desc

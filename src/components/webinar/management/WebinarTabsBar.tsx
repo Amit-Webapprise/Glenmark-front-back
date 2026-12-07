@@ -32,10 +32,16 @@ export function WebinarTabsBar({
               const isCurrent = activeTab === tab.key
               return (
                 <li key={tab.key} className={`tab-link ${isCurrent ? 'current' : ''}`}>
-                  <button type="button" onClick={() => onSelectTab(tab.key)}>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.currentTarget.blur()
+                      onSelectTab(tab.key)
+                    }}
+                  >
                     <i
                       className={tab.iconClass}
-                      style={!isCurrent && tab.iconColor ? { color: tab.iconColor } : undefined}
+                      style={tab.iconColor ? { color: tab.iconColor } : undefined}
                     />
                     <span>{tab.label}</span>
                     <span className="badge">{formatBadgeCount(counts[tab.key])}</span>

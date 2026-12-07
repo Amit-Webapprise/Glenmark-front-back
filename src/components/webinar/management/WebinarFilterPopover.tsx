@@ -58,7 +58,10 @@ export function WebinarFilterPopover({
       <button
         type="button"
         className={`btn btn-outline-primary open_filter ${open ? 'show' : ''}`}
-        onClick={() => setOpen((prev) => !prev)}
+        onClick={(e) => {
+          if (open) e.currentTarget.blur()
+          setOpen((prev) => !prev)
+        }}
         title="Filter"
       >
         <svg

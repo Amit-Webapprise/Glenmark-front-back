@@ -26,10 +26,13 @@ export function WebinarStatusBadge({
   return (
     <span
       className={badge.className}
-      style={badge.background ? { background: badge.background } : undefined}
+      style={{
+        ...(badge.color ? { color: badge.color } : {}),
+        ...(badge.background ? { background: badge.background } : {}),
+      }}
       title={key === 'Rejected' && rejectRemarks ? rejectRemarks : undefined}
     >
-      <i className={badge.iconClass} /> {badge.label}
+      {badge.iconClass && <i className={badge.iconClass} />} {badge.label}
     </span>
   )
 }

@@ -1,6 +1,6 @@
 'use client'
 
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 
 interface ModalShellProps {
   id?: string
@@ -19,6 +19,14 @@ export function ModalShell({
   size = 'md',
   children,
 }: ModalShellProps) {
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [onClose])
+
   return (
     <div
       id={id}
@@ -36,7 +44,9 @@ export function ModalShell({
               <h5 className="modal-title fw-semibold mb-0">{title}</h5>
               {subtitle && <small className="text-muted">{subtitle}</small>}
             </div>
-            <button type="button" className="btn-close" aria-label="Close" onClick={onClose} />
+            <button type="button" className="btn-close" aria-label="Close" onClick={onClose}>
+              <i className="fa-solid fa-xmark" aria-hidden="true" />
+            </button>
           </div>
           {children}
         </div>

@@ -48,14 +48,14 @@ function WebinarManagementContent() {
   const origin = typeof window !== 'undefined' ? window.location.origin : ''
 
   return (
-    <div className="rs_white_shadow">
+    <div className="rs_white_shadow webinar-mgmt-wrapper">
       <div className="row g-2 title_pd align-items-center">
         <div className="col-lg-auto col-md-auto col-sm-auto col-auto my-auto me-auto">
           <h2 className="main_title m-0">
             Webinar Management{' '}
             <span
               className="text-dark ms-1"
-              title="Manage webinar approvals, designs, links, live streams, reports, and attached content"
+              title="Track the status and details of all submitted webinars."
               style={{ cursor: 'help' }}
             >
               <i className="fa-solid fa-circle-info" />
@@ -109,10 +109,10 @@ function WebinarManagementContent() {
                 <div className="col-auto my-auto">
                   <button
                     type="button"
-                    className="btn btn-primary"
+                    className="btn btn-primary webinar-export-btn"
                     onClick={() => wm.exportExcel('default')}
                   >
-                    <img src="/assets/images/ho/export.png" alt="" className="me-1" /> Export
+                    <img src="/assets/images/ho/export.png" alt="" /> Export
                   </button>
                 </div>
 
@@ -120,10 +120,10 @@ function WebinarManagementContent() {
                   <div className="col-auto my-auto">
                     <button
                       type="button"
-                      className="btn btn-primary"
+                      className="btn btn-primary webinar-export-btn"
                       onClick={() => wm.exportExcel('support')}
                     >
-                      <img src="/assets/images/ho/export.png" alt="" className="me-1" /> Export 2
+                      <img src="/assets/images/ho/export.png" alt="" /> Export 2
                     </button>
                   </div>
                 )}
@@ -131,12 +131,12 @@ function WebinarManagementContent() {
 
               <div className="dataTables_wrapper">
                 <div className="row align-items-center mb-3 g-2">
-                  <div className="col-sm-6">
+                  <div className="col-sm-6 d-flex align-items-center">
                     <div className="dataTables_length d-flex align-items-center gap-2">
                       <span>Show</span>
                       <select
                         className="form-select form-select-sm"
-                        style={{ width: 74 }}
+                        style={{ width: 70 }}
                         value={wm.limit}
                         onChange={(e) => {
                           wm.setLimit(Number(e.target.value))
@@ -151,14 +151,14 @@ function WebinarManagementContent() {
                       <span>entries</span>
                     </div>
                   </div>
-                  <div className="col-sm-6">
-                    <div className="dataTables_filter d-flex justify-content-sm-end align-items-center gap-2">
+                  <div className="col-sm-6 d-flex align-items-center justify-content-sm-end">
+                    <div className="dataTables_filter d-flex align-items-center gap-2">
                       <span>Search:</span>
                       <input
                         type="search"
                         className="form-control form-control-sm"
-                        style={{ maxWidth: 260 }}
-                        placeholder="Search webinar ID, topic, speaker..."
+                        style={{ width: 215 }}
+                        placeholder="Search..."
                         value={wm.searchInput}
                         onChange={(e) => wm.setSearchInput(e.target.value)}
                       />
@@ -173,49 +173,37 @@ function WebinarManagementContent() {
                   >
                     <thead>
                       <tr>
-                        <th>Sr No</th>
+                        <th style={{ width: 45 }}>Sr No</th>
                         <th
                           className={sortClass('webinar_date')}
                           onClick={() => wm.toggleSort('webinar_date')}
-                          style={{ cursor: 'pointer', minWidth: 165 }}
+                          style={{ cursor: 'pointer', minWidth: 112 }}
                         >
                           Schedule
                         </th>
-                        <th
-                          className={sortClass('topic')}
-                          onClick={() => wm.toggleSort('topic')}
-                          style={{ cursor: 'pointer', minWidth: 280 }}
-                        >
-                          Webinar Details
-                        </th>
+                        <th style={{ minWidth: 230 }}>Webinar Details</th>
                         <th
                           className={sortClass('status')}
                           onClick={() => wm.toggleSort('status')}
-                          style={{ cursor: 'pointer' }}
+                          style={{ cursor: 'pointer', minWidth: 120 }}
                         >
                           Status
                         </th>
-                        <th style={{ minWidth: 190 }}>Speaker</th>
+                        <th style={{ minWidth: 240 }}>Speaker</th>
                         {showQuickAnalyticsCol && (
-                          <th style={{ minWidth: 170 }}>Quick Analytics</th>
+                          <th style={{ minWidth: 165 }}>Quick Analytics</th>
                         )}
-                        <th style={{ minWidth: 200 }}>Links</th>
-                        {showAttachFileCol && <th>Attach File</th>}
-                        <th style={{ minWidth: 165 }}>Actions</th>
+                        <th style={{ minWidth: 125 }}>Links</th>
+                        {showAttachFileCol && <th style={{ width: 75 }}>Attach File</th>}
+                        <th style={{ minWidth: 255 }}>Actions</th>
                         <th
                           className={sortClass('created_at')}
                           onClick={() => wm.toggleSort('created_at')}
-                          style={{ cursor: 'pointer', minWidth: 115 }}
+                          style={{ cursor: 'pointer', minWidth: 105 }}
                         >
                           Created Date
                         </th>
-                        <th
-                          className={sortClass('approval_date')}
-                          onClick={() => wm.toggleSort('approval_date')}
-                          style={{ cursor: 'pointer', minWidth: 115 }}
-                        >
-                          Approval Date
-                        </th>
+                        <th style={{ minWidth: 105 }}>Approval Date</th>
                       </tr>
                     </thead>
 
